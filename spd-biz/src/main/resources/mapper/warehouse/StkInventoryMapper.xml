@@ -66,6 +66,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <id     property="id"    column="mId"     />
         <result property="code"  column="materialCode"   />
         <result property="name"  column="materialName"   />
+        <result property="price"    column="m_price"    />
         <result property="referredName" column="m_referred_name" />
         <result property="speci"    column="m_speci"    />
         <result property="model"    column="m_model"    />
@@ -128,6 +129,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				stk.main_barcode, stk.sub_barcode, stk.lv_inhospital_package_code,
 				w.id wId,w.code warehouseCode,w.name warehouseName,
 				m.id mId,m.code materialCode,m.name materialName,
+				m.price m_price,
 				m.referred_name m_referred_name,
 				m.speci m_speci, m.model m_model, m.register_no m_registerNo,
 				m.unit_id m_unitId, m.factory_id m_factoryId, m.supplier_id m_supplierId,
