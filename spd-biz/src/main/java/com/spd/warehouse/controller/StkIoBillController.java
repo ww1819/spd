@@ -122,6 +122,10 @@ public class StkIoBillController extends BaseController
         if (stkIoBill.getBillType() == null) {
             stkIoBill.setBillType(101);
         }
+        // 连续制单等场景前端可能未带 billStatus；库字段无默认值，新增一律待审核
+        if (stkIoBill.getBillStatus() == null) {
+            stkIoBill.setBillStatus(1);
+        }
         int rows = stkIoBillService.insertStkIoBill(stkIoBill);
         if (rows > 0) {
             return success(stkIoBill);

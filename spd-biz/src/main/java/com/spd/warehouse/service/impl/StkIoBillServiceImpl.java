@@ -419,6 +419,9 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             stkIoBill.getStkIoBillEntryList(), StkIoBillEntry::getMaterialId, stkIoBillDocLabel(stkIoBill));
         assertInboundEntryBatchAndExpiry(stkIoBill, "保存");
         assertWarehouseEnabledForLowValueInbound(stkIoBill.getWarehouseId(), stkIoBill.getBillType());
+        if (stkIoBill.getBillStatus() == null) {
+            stkIoBill.setBillStatus(1);
+        }
         if (StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
             stkIoBill.setTenantId(SecurityUtils.getCustomerId());
         }
