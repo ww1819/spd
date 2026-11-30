@@ -112,6 +112,12 @@ public class SysUser extends BaseEntity
     /** 列表筛选：用户所属科室（sys_user_department.department_id） */
     private Long departmentId;
 
+    /** 默认仓库（业务页下拉默认选中；与仓库权限 warehouseIds 无关） */
+    private Long defaultWarehouseId;
+
+    /** 默认科室（业务页下拉默认选中；与科室权限 departmentIds 无关） */
+    private Long defaultDepartmentId;
+
     /**
      * 消息提醒权限 keys（逗号分隔）：warehouse=仓库预警, department=科室预警, data=数据异常预警
      */
@@ -133,7 +139,11 @@ public class SysUser extends BaseEntity
     /** 岗位名称（用于列表显示） */
     private String postName;
 
-    /** 用户科室（导出显示，多个科室拼接；无多科室时回退主部门） */
+    /** 用户默认仓库名称（列表/导出显示） */
+    @Excel(name = "仓库", type = Type.EXPORT)
+    private String warehouseName;
+
+    /** 用户默认科室名称（列表/导出显示；无默认时回退主部门） */
     @Excel(name = "科室", type = Type.EXPORT)
     private String departmentNames;
 
@@ -420,6 +430,22 @@ public class SysUser extends BaseEntity
         this.departmentId = departmentId;
     }
 
+    public Long getDefaultWarehouseId() {
+        return defaultWarehouseId;
+    }
+
+    public void setDefaultWarehouseId(Long defaultWarehouseId) {
+        this.defaultWarehouseId = defaultWarehouseId;
+    }
+
+    public Long getDefaultDepartmentId() {
+        return defaultDepartmentId;
+    }
+
+    public void setDefaultDepartmentId(Long defaultDepartmentId) {
+        this.defaultDepartmentId = defaultDepartmentId;
+    }
+
     public String getMessageReminderKeys() {
         return messageReminderKeys;
     }
@@ -458,6 +484,14 @@ public class SysUser extends BaseEntity
 
     public void setPostName(String postName) {
         this.postName = postName;
+    }
+
+    public String getWarehouseName() {
+        return warehouseName;
+    }
+
+    public void setWarehouseName(String warehouseName) {
+        this.warehouseName = warehouseName;
     }
 
     public String getDepartmentNames() {
@@ -545,6 +579,7 @@ public class SysUser extends BaseEntity
             .append("updateBy", getUpdateBy())
             .append("updateTime", getUpdateTime())
             .append("remark", getRemark())
+            .append("warehouseName", getWarehouseName())
             .append("departmentNames", getDepartmentNames())
             .append("dept", getDept())
             .toString();

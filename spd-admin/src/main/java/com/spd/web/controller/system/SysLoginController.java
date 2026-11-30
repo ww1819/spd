@@ -156,6 +156,8 @@ public class SysLoginController
                 user.setMessageReminderKeys(dbUser.getMessageReminderKeys());
                 user.setMessageReminderPopupKeys(dbUser.getMessageReminderPopupKeys());
                 user.setHomePageKeys(dbUser.getHomePageKeys());
+                user.setDefaultWarehouseId(dbUser.getDefaultWarehouseId());
+                user.setDefaultDepartmentId(dbUser.getDefaultDepartmentId());
             }
         }
         Set<String> roles = permissionService.getRolePermission(user);

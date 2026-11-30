@@ -109,6 +109,10 @@ CALL add_table_column('sys_user', 'home_page_keys', 'varchar(64)', 'home page au
 /
 CALL add_table_column('sys_post', 'home_page_keys', 'varchar(64)', 'home page auth keys simple,full,purchase,warehouse,department; empty=default simple', NULL);
 /
+CALL add_table_column('sys_user', 'default_warehouse_id', 'bigint', 'default warehouse id for business pages', NULL);
+/
+CALL add_table_column('sys_user', 'default_department_id', 'bigint', 'default department id for business pages', NULL);
+/
 
 -- ???????????bas_apply?????del_flag?????int?????????????????????????????0??
 CALL add_table_column('bas_apply', 'del_flag', 'int', '??????????', 0);
