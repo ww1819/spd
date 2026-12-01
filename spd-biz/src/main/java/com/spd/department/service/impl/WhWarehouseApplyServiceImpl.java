@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -272,12 +273,37 @@ public class WhWarehouseApplyServiceImpl implements IWhWarehouseApplyService {
         if (entries == null) {
             return;
         }
+        List<WhWarehouseApplyEntry> applyEntries =
+            whWarehouseApplyMapper.selectWhWarehouseApplyEntryListByParenId(loaded.getWhWarehouseApplyId());
+        Map<Long, List<WhWarehouseApplyEntry>> applyByMaterial = new HashMap<>();
+        if (applyEntries != null) {
+            for (WhWarehouseApplyEntry we : applyEntries) {
+                if (we == null || we.getMaterialId() == null) {
+                    continue;
+                }
+                if (we.getDelFlag() != null && we.getDelFlag() == 1) {
+                    continue;
+                }
+                applyByMaterial.computeIfAbsent(we.getMaterialId(), k -> new ArrayList<>()).add(we);
+            }
+        }
         Date now = DateUtils.getNowDate();
         for (StkIoBillEntry db : entries) {
             if (db == null || db.getId() == null) {
                 continue;
             }
-            if (StringUtils.isEmpty(db.getWhApplyEntryId())) {
+            String whApplyEntryId = db.getWhApplyEntryId();
+            if (StringUtils.isEmpty(whApplyEntryId)) {
+                whApplyEntryId = resolveWhApplyEntryIdByMaterial(db, applyByMaterial);
+                if (StringUtils.isNotEmpty(whApplyEntryId)) {
+                    db.setWhApplyEntryId(whApplyEntryId);
+                    StkIoBillEntry patch = new StkIoBillEntry();
+                    patch.setId(db.getId());
+                    patch.setWhApplyEntryId(whApplyEntryId);
+                    stkIoBillMapper.updateStkIoBillEntryById(patch);
+                }
+            }
+            if (StringUtils.isEmpty(whApplyEntryId)) {
                 continue;
             }
             WhWhApplyCkEntryRef row = new WhWhApplyCkEntryRef();
@@ -285,7 +311,7 @@ public class WhWarehouseApplyServiceImpl implements IWhWarehouseApplyService {
             row.setTenantId(tenantId);
             row.setWhApplyId(loaded.getWhWarehouseApplyId());
             row.setWhApplyBillNo(loaded.getWhWarehouseApplyBillNo());
-            row.setWhApplyEntryId(db.getWhApplyEntryId());
+            row.setWhApplyEntryId(whApplyEntryId);
             row.setCkBillId(String.valueOf(loaded.getId()));
             row.setCkBillNo(loaded.getBillNo());
             row.setCkEntryId(String.valueOf(db.getId()));
@@ -297,6 +323,39 @@ public class WhWarehouseApplyServiceImpl implements IWhWarehouseApplyService {
             row.setCreateTime(now);
             whWarehouseApplyMapper.insertWhWhApplyCkEntryRef(row);
         }
+    }
+
+    /**
+     * 出库明细丢失 wh_apply_entry_id 时按耗材回填（FIFO 重分配曾未保留该字段）。
+     * 同一耗材仅一条申请明细时直接匹配；多条时优先取仍有可出库数量的第一条。
+     */
+    private String resolveWhApplyEntryIdByMaterial(StkIoBillEntry db,
+        Map<Long, List<WhWarehouseApplyEntry>> applyByMaterial) {
+        if (db == null || db.getMaterialId() == null || applyByMaterial == null || applyByMaterial.isEmpty()) {
+            return null;
+        }
+        List<WhWarehouseApplyEntry> candidates = applyByMaterial.get(db.getMaterialId());
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+        if (candidates.size() == 1) {
+            return candidates.get(0).getId();
+        }
+        for (WhWarehouseApplyEntry we : candidates) {
+            if (we == null || StringUtils.isEmpty(we.getId())) {
+                continue;
+            }
+            BigDecimal qty = we.getQty() != null ? we.getQty() : ZERO;
+            BigDecimal voidQty = we.getLineVoidQty() != null ? we.getLineVoidQty() : ZERO;
+            BigDecimal linked = whWarehouseApplyMapper.sumLinkedQtyByWhApplyEntryId(we.getId());
+            if (linked == null) {
+                linked = ZERO;
+            }
+            if (qty.subtract(voidQty).subtract(linked).compareTo(ZERO) > 0) {
+                return we.getId();
+            }
+        }
+        return candidates.get(0) != null ? candidates.get(0).getId() : null;
     }
 
     @Override
