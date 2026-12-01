@@ -54,6 +54,9 @@ public class GzRefundGoods extends BaseEntity
     @Excel(name = "退货类型")
     private Integer goodsType;
 
+    /** 出库引用状态：0未引用 1部分 2全部（备货退库被出库引用） */
+    private Integer shipRefStatus;
+
     /** 删除标识 */
     private Integer delFlag;
 
@@ -171,6 +174,17 @@ public class GzRefundGoods extends BaseEntity
     {
         return goodsType;
     }
+
+    public Integer getShipRefStatus()
+    {
+        return shipRefStatus;
+    }
+
+    public void setShipRefStatus(Integer shipRefStatus)
+    {
+        this.shipRefStatus = shipRefStatus;
+    }
+
     public void setDelFlag(Integer delFlag)
     {
         this.delFlag = delFlag;

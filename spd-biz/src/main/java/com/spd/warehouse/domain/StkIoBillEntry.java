@@ -121,6 +121,12 @@ public class StkIoBillEntry extends BaseEntity
     private String hisPharmacyStockId;
     private String hisStorageStockId;
     private String hisStockQueryId;
+    /** 进价(推送) */
+    private BigDecimal buyPrice;
+    /** 零售价(推送) */
+    private BigDecimal retailPrice;
+    /** 明细发票号 */
+    private String invoiceCode;
     private String hisPushStatus;
     private String hisPushMsg;
     private String hisDrugId;
@@ -184,6 +190,19 @@ public class StkIoBillEntry extends BaseEntity
     private String supplierIdStr;
     /** 科室ID快照（varchar） */
     private String departmentIdStr;
+
+    /** 明细作废状态：0正常 1已作废（行级，与表头 void_whole 配合） */
+    private Integer lineVoidStatus;
+    /** 累计作废数量（可引量 = qty - lineVoidQty - 通道占用） */
+    private BigDecimal lineVoidQty;
+    /** 明细作废人 user_id */
+    private String lineVoidBy;
+    /** 明细作废人 user_name */
+    private String lineVoidByName;
+    /** 明细作废时间 */
+    private Date lineVoidTime;
+    /** 明细作废原因 */
+    private String lineVoidReason;
 
     public void setId(Long id)
     {
@@ -581,6 +600,12 @@ public class StkIoBillEntry extends BaseEntity
     public void setHisStorageStockId(String hisStorageStockId) { this.hisStorageStockId = hisStorageStockId; }
     public String getHisStockQueryId() { return hisStockQueryId; }
     public void setHisStockQueryId(String hisStockQueryId) { this.hisStockQueryId = hisStockQueryId; }
+    public BigDecimal getBuyPrice() { return buyPrice; }
+    public void setBuyPrice(BigDecimal buyPrice) { this.buyPrice = buyPrice; }
+    public BigDecimal getRetailPrice() { return retailPrice; }
+    public void setRetailPrice(BigDecimal retailPrice) { this.retailPrice = retailPrice; }
+    public String getInvoiceCode() { return invoiceCode; }
+    public void setInvoiceCode(String invoiceCode) { this.invoiceCode = invoiceCode; }
     public String getHisPushStatus() { return hisPushStatus; }
     public void setHisPushStatus(String hisPushStatus) { this.hisPushStatus = hisPushStatus; }
     public String getHisPushMsg() { return hisPushMsg; }
@@ -589,6 +614,27 @@ public class StkIoBillEntry extends BaseEntity
     public void setHisDrugId(String hisDrugId) { this.hisDrugId = hisDrugId; }
     public String getHisDrugSpecPackingId() { return hisDrugSpecPackingId; }
     public void setHisDrugSpecPackingId(String hisDrugSpecPackingId) { this.hisDrugSpecPackingId = hisDrugSpecPackingId; }
+
+    public Integer getLineVoidStatus() { return lineVoidStatus; }
+    public void setLineVoidStatus(Integer lineVoidStatus) { this.lineVoidStatus = lineVoidStatus; }
+    public BigDecimal getLineVoidQty() { return lineVoidQty; }
+    public void setLineVoidQty(BigDecimal lineVoidQty) { this.lineVoidQty = lineVoidQty; }
+    public String getLineVoidBy() { return lineVoidBy; }
+    public void setLineVoidBy(String lineVoidBy) { this.lineVoidBy = lineVoidBy; }
+    public String getLineVoidByName() { return lineVoidByName; }
+    public void setLineVoidByName(String lineVoidByName) { this.lineVoidByName = lineVoidByName; }
+    public Date getLineVoidTime() { return lineVoidTime; }
+    public void setLineVoidTime(Date lineVoidTime) { this.lineVoidTime = lineVoidTime; }
+    public String getLineVoidReason() { return lineVoidReason; }
+    public void setLineVoidReason(String lineVoidReason) { this.lineVoidReason = lineVoidReason; }
+
+    /** 行有效数量（扣作废后），供可引量计算 */
+    public BigDecimal effectiveQtyAfterVoid() {
+        BigDecimal q = qty != null ? qty : BigDecimal.ZERO;
+        BigDecimal v = lineVoidQty != null ? lineVoidQty : BigDecimal.ZERO;
+        BigDecimal left = q.subtract(v);
+        return left.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : left;
+    }
 
     @Override
     public String toString() {

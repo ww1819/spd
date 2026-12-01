@@ -7,6 +7,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.spd.common.annotation.Excel;
 import com.spd.common.core.domain.BaseEntity;
+import com.spd.foundation.domain.FdMaterial;
 
 /**
  * 高值退货明细对象 gz_refund_goods_entry
@@ -94,6 +95,10 @@ public class GzRefundGoodsEntry extends BaseEntity
     private String refSrcShipmentId;
     private String refSrcShipmentNo;
     private String refSrcShipmentEntryId;
+    /** 引用备货退库（退货 TH，非表字段） */
+    private String refSrcRefundStockId;
+    private String refSrcRefundStockNo;
+    private String refSrcRefundStockEntryId;
 
     /** 展示字段（非表字段，详情/列表回显） */
     private String materialName;
@@ -102,6 +107,8 @@ public class GzRefundGoodsEntry extends BaseEntity
     private String factoryName;
     private String supplierName;
     private String udiNo;
+    /** 展示用耗材（不落库） */
+    private FdMaterial material;
 
     public void setId(Long id) 
     {
@@ -254,6 +261,12 @@ public class GzRefundGoodsEntry extends BaseEntity
     public void setRefSrcShipmentNo(String refSrcShipmentNo) { this.refSrcShipmentNo = refSrcShipmentNo; }
     public String getRefSrcShipmentEntryId() { return refSrcShipmentEntryId; }
     public void setRefSrcShipmentEntryId(String refSrcShipmentEntryId) { this.refSrcShipmentEntryId = refSrcShipmentEntryId; }
+    public String getRefSrcRefundStockId() { return refSrcRefundStockId; }
+    public void setRefSrcRefundStockId(String refSrcRefundStockId) { this.refSrcRefundStockId = refSrcRefundStockId; }
+    public String getRefSrcRefundStockNo() { return refSrcRefundStockNo; }
+    public void setRefSrcRefundStockNo(String refSrcRefundStockNo) { this.refSrcRefundStockNo = refSrcRefundStockNo; }
+    public String getRefSrcRefundStockEntryId() { return refSrcRefundStockEntryId; }
+    public void setRefSrcRefundStockEntryId(String refSrcRefundStockEntryId) { this.refSrcRefundStockEntryId = refSrcRefundStockEntryId; }
 
     public String getMaterialName() { return materialName; }
     public void setMaterialName(String materialName) { this.materialName = materialName; }
@@ -267,6 +280,8 @@ public class GzRefundGoodsEntry extends BaseEntity
     public void setSupplierName(String supplierName) { this.supplierName = supplierName; }
     public String getUdiNo() { return udiNo; }
     public void setUdiNo(String udiNo) { this.udiNo = udiNo; }
+    public FdMaterial getMaterial() { return material; }
+    public void setMaterial(FdMaterial material) { this.material = material; }
 
     @Override
     public String toString() {

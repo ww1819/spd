@@ -600,6 +600,13 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             whWarehouseApplyService.releaseWhApplyCkRefsForOutboundBill(id, stkIoBill.getTenantId());
             depPurchaseApplyService.releaseDepPurApplyCkRefsForOutboundBill(id, stkIoBill.getTenantId());
         }
+        // 释放本单占用的单据引用量，否则源单可引数量被已删目标单占死，无法再引用
+        String tenantIdForRef = StringUtils.isNotEmpty(stkIoBill.getTenantId())
+            ? stkIoBill.getTenantId() : SecurityUtils.getCustomerId();
+        if (StringUtils.isNotEmpty(tenantIdForRef) && id != null) {
+            hcDocBillRefMapper.softDeleteByTgtBillId(tenantIdForRef, String.valueOf(id),
+                SecurityUtils.getUserIdStr());
+        }
         stkIoBill.setDelFlag(1);
         stkIoBill.setUpdateBy(SecurityUtils.getUserIdStr());
             stkIoBill.setUpdateByName(com.spd.common.utils.SecurityUtils.getUsernameSafe());
@@ -3658,6 +3665,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             throw new ServiceException("待出库明细在目标仓库无可用库存（请核对仓库库存数量）");
         }
         stkIoBill.setStkIoBillEntryList(entryList);
+        syncBillHeaderSupplerFromUniformEntries(stkIoBill);
         return stkIoBill;
     }
 
@@ -3771,6 +3779,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             throw new ServiceException("待出库明细在目标仓库无可用库存（请核对仓库库存数量）");
         }
         stkIoBill.setStkIoBillEntryList(entryList);
+        syncBillHeaderSupplerFromUniformEntries(stkIoBill);
         return stkIoBill;
     }
 
@@ -3811,7 +3820,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             if (rkEntry.getId() == null) {
                 continue;
             }
-            BigDecimal lineQty = rkEntry.getQty() != null ? rkEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal rawQty = rkEntry.getQty() != null ? rkEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal lineQty = rkEntry.effectiveQtyAfterVoid();
             BigDecimal used = usedMap.getOrDefault(String.valueOf(rkEntry.getId()), BigDecimal.ZERO);
             BigDecimal refable = lineQty.subtract(used);
             if (refable.compareTo(BigDecimal.ZERO) <= 0) {
@@ -3828,8 +3838,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             ckEntry.setUnitPrice(unitPrice);
             if (unitPrice != null) {
                 ckEntry.setAmt(unitPrice.multiply(refable).setScale(MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
-            } else if (rkEntry.getAmt() != null && lineQty.compareTo(BigDecimal.ZERO) > 0) {
-                ckEntry.setAmt(rkEntry.getAmt().multiply(refable).divide(lineQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
+            } else if (rkEntry.getAmt() != null && rawQty.compareTo(BigDecimal.ZERO) > 0) {
+                ckEntry.setAmt(rkEntry.getAmt().multiply(refable).divide(rawQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
             } else {
                 ckEntry.setAmt(BigDecimal.ZERO);
             }
@@ -4330,10 +4340,28 @@ public class StkIoBillServiceImpl implements IStkIoBillService
         Map<String, BigDecimal> usedMap = hcDocBillRefService.sumRefQtyBySrcBillIdAndRefType(tenantId,
             String.valueOf(rkBill.getId()), HcDocBillRefType.RK_TO_TH);
 
+        java.util.LinkedHashSet<Long> rkSupSet = new java.util.LinkedHashSet<>();
+        for (StkIoBillEntry x : list) {
+            if (x == null || (x.getDelFlag() != null && x.getDelFlag() == 1)) {
+                continue;
+            }
+            Long sid = parseSupplerIdString(x.getSupplerId());
+            if (sid != null) {
+                rkSupSet.add(sid);
+            }
+        }
+        if (rkSupSet.size() > 1) {
+            throw new ServiceException("入库单明细供应商不唯一，不能生成退货单");
+        }
+
         StkIoBill thBill = new StkIoBill();
         thBill.setWarehouseId(rkBill.getWarehouseId());
         thBill.setDepartmentId(rkBill.getDepartmentId());
-        thBill.setSupplerId(rkBill.getSupplerId());
+        if (rkSupSet.size() == 1) {
+            thBill.setSupplerId(rkSupSet.iterator().next());
+        } else {
+            thBill.setSupplerId(rkBill.getSupplerId());
+        }
         // 前端引用后有明细会只读展示供应商名，依赖嵌套 supplier.name
         if (rkBill.getSupplier() != null) {
             thBill.setSupplier(rkBill.getSupplier());
@@ -4353,7 +4381,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             if (srcEntry.getId() == null) {
                 continue;
             }
-            BigDecimal lineQty = srcEntry.getQty() != null ? srcEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal rawQty = srcEntry.getQty() != null ? srcEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal lineQty = srcEntry.effectiveQtyAfterVoid();
             BigDecimal used = usedMap.getOrDefault(String.valueOf(srcEntry.getId()), BigDecimal.ZERO);
             BigDecimal refable = lineQty.subtract(used);
             if (refable.compareTo(BigDecimal.ZERO) <= 0) {
@@ -4366,8 +4395,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             thEntry.setUnitPrice(srcEntry.getUnitPrice());
             if (srcEntry.getUnitPrice() != null) {
                 thEntry.setAmt(srcEntry.getUnitPrice().multiply(refable).setScale(MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
-            } else if (srcEntry.getAmt() != null && lineQty.compareTo(BigDecimal.ZERO) > 0) {
-                thEntry.setAmt(srcEntry.getAmt().multiply(refable).divide(lineQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
+            } else if (srcEntry.getAmt() != null && rawQty.compareTo(BigDecimal.ZERO) > 0) {
+                thEntry.setAmt(srcEntry.getAmt().multiply(refable).divide(rawQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
             } else {
                 thEntry.setAmt(BigDecimal.ZERO);
             }
@@ -4437,7 +4466,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             if (srcEntry.getId() == null) {
                 continue;
             }
-            BigDecimal lineQty = srcEntry.getQty() != null ? srcEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal rawQty = srcEntry.getQty() != null ? srcEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal lineQty = srcEntry.effectiveQtyAfterVoid();
             BigDecimal used = usedMap.getOrDefault(String.valueOf(srcEntry.getId()), BigDecimal.ZERO);
             BigDecimal refable = lineQty.subtract(used);
             if (refable.compareTo(BigDecimal.ZERO) <= 0) {
@@ -4449,8 +4479,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             tkEntry.setUnitPrice(srcEntry.getUnitPrice());
             if (srcEntry.getUnitPrice() != null) {
                 tkEntry.setAmt(srcEntry.getUnitPrice().multiply(refable).setScale(MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
-            } else if (srcEntry.getAmt() != null && lineQty.compareTo(BigDecimal.ZERO) > 0) {
-                tkEntry.setAmt(srcEntry.getAmt().multiply(refable).divide(lineQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
+            } else if (srcEntry.getAmt() != null && rawQty.compareTo(BigDecimal.ZERO) > 0) {
+                tkEntry.setAmt(srcEntry.getAmt().multiply(refable).divide(rawQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
             } else {
                 tkEntry.setAmt(BigDecimal.ZERO);
             }
@@ -4536,7 +4566,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             if (srcEntry.getId() == null) {
                 continue;
             }
-            BigDecimal lineQty = srcEntry.getQty() != null ? srcEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal rawQty = srcEntry.getQty() != null ? srcEntry.getQty() : BigDecimal.ZERO;
+            BigDecimal lineQty = srcEntry.effectiveQtyAfterVoid();
             BigDecimal used = usedMap.getOrDefault(String.valueOf(srcEntry.getId()), BigDecimal.ZERO);
             BigDecimal refable = lineQty.subtract(used);
             if (refable.compareTo(BigDecimal.ZERO) <= 0) {
@@ -4549,8 +4580,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             thEntry.setUnitPrice(srcEntry.getUnitPrice());
             if (srcEntry.getUnitPrice() != null) {
                 thEntry.setAmt(srcEntry.getUnitPrice().multiply(refable).setScale(MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
-            } else if (srcEntry.getAmt() != null && lineQty.compareTo(BigDecimal.ZERO) > 0) {
-                thEntry.setAmt(srcEntry.getAmt().multiply(refable).divide(lineQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
+            } else if (srcEntry.getAmt() != null && rawQty.compareTo(BigDecimal.ZERO) > 0) {
+                thEntry.setAmt(srcEntry.getAmt().multiply(refable).divide(rawQty, MoneyScaleUtils.STORAGE_SCALE, RoundingMode.HALF_UP));
             } else {
                 thEntry.setAmt(BigDecimal.ZERO);
             }
@@ -5515,7 +5546,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
                     continue;
                 }
                 String ek = String.valueOf(e.getId());
-                BigDecimal lineQty = e.getQty() != null ? e.getQty() : BigDecimal.ZERO;
+                BigDecimal lineQty = e.effectiveQtyAfterVoid();
                 InboundEntryRefChannelQtyVo ck = ckMap.get(ek);
                 BigDecimal ckA = ck != null && ck.getAuditedQty() != null ? ck.getAuditedQty() : BigDecimal.ZERO;
                 BigDecimal ckP = ck != null && ck.getPendingQty() != null ? ck.getPendingQty() : BigDecimal.ZERO;
@@ -5551,7 +5582,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             }
             BigDecimal u = used.getOrDefault(String.valueOf(e.getId()), BigDecimal.ZERO);
             e.setSrcRefedQty(u);
-            BigDecimal q = e.getQty() != null ? e.getQty() : BigDecimal.ZERO;
+            BigDecimal q = e.effectiveQtyAfterVoid();
             e.setSrcRefableQty(maxZeroBd(q.subtract(u)));
         }
     }
@@ -5579,7 +5610,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
                 continue;
             }
             String ek = String.valueOf(e.getId());
-            BigDecimal lineQty = e.getQty() != null ? e.getQty() : BigDecimal.ZERO;
+            BigDecimal lineQty = e.effectiveQtyAfterVoid();
             InboundEntryRefChannelQtyVo th = thMap.get(ek);
             BigDecimal thA = th != null && th.getAuditedQty() != null ? th.getAuditedQty() : BigDecimal.ZERO;
             BigDecimal thP = th != null && th.getPendingQty() != null ? th.getPendingQty() : BigDecimal.ZERO;

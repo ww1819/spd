@@ -53,6 +53,9 @@ public class GzShipment extends BaseEntity
     /** 删除标识 */
     private Integer delFlag;
 
+    /** 被备货退库引用状态：0未引用 1部分 2全部 */
+    private Integer tkRefStatus;
+
     /** 租户ID */
     private String tenantId;
 
@@ -241,6 +244,16 @@ public class GzShipment extends BaseEntity
     public Integer getDelFlag()
     {
         return delFlag;
+    }
+
+    public Integer getTkRefStatus()
+    {
+        return tkRefStatus;
+    }
+
+    public void setTkRefStatus(Integer tkRefStatus)
+    {
+        this.tkRefStatus = tkRefStatus;
     }
 
     public String getTenantId() { return tenantId; }

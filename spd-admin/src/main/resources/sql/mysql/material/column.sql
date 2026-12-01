@@ -6239,3 +6239,33 @@ CALL add_table_column('wh_settlement_bill_entry', 'create_by_name', 'varchar(64)
 /
 CALL add_table_column('wh_settlement_bill_entry', 'update_by_name', 'varchar(64)', '更新者user_name', NULL);
 /
+/
+-- 库存单据引用选择窗：整单作废 / 明细作废（与仓库申请 void 语义对齐）
+CALL add_table_column('stk_io_bill', 'void_whole_flag', 'int NOT NULL DEFAULT 0', '整单作废：0否 1是', '0');
+/
+CALL add_table_column('stk_io_bill', 'void_whole_by', 'varchar(64)', '整单作废人user_id', NULL);
+/
+CALL add_table_column('stk_io_bill', 'void_whole_by_name', 'varchar(64)', '整单作废人user_name', NULL);
+/
+CALL add_table_column('stk_io_bill', 'void_whole_time', 'datetime', '整单作废时间', NULL);
+/
+CALL add_table_column('stk_io_bill', 'void_whole_reason', 'varchar(500)', '整单作废原因', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'line_void_status', 'int NOT NULL DEFAULT 0', '明细作废状态：0正常 1已作废', '0');
+/
+CALL add_table_column('stk_io_bill_entry', 'line_void_qty', 'decimal(18,6) NOT NULL DEFAULT 0', '累计作废数量', '0');
+/
+CALL add_table_column('stk_io_bill_entry', 'line_void_by', 'varchar(64)', '明细作废人user_id', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'line_void_by_name', 'varchar(64)', '明细作废人user_name', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'line_void_time', 'datetime', '明细作废时间', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'line_void_reason', 'varchar(500)', '明细作废原因', NULL);
+/
+CALL add_table_column('gz_shipment', 'tk_ref_status', 'int NOT NULL DEFAULT 0', '备货出库被退库引用状态：0未引用 1部分 2全部', '0');
+/
+CALL add_table_column('gz_refund_stock', 'ship_ref_status', 'int NOT NULL DEFAULT 0', '备货退库被出库引用状态：0未引用 1部分 2全部', '0');
+/
+CALL add_table_column('gz_order', 'th_ref_status', 'int NOT NULL DEFAULT 0', '备货验收被退货引用状态：0未引用 1部分 2全部', '0');
+/

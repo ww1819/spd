@@ -13,6 +13,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="departmentId"    column="department_id"    />
         <result property="goodsStatus"    column="goods_status"    />
         <result property="goodsType"    column="goods_type"    />
+        <result property="shipRefStatus"    column="ship_ref_status"    />
         <result property="delFlag"    column="del_flag"    />
         <result property="auditDate"    column="audit_date"    />
         <result property="auditBy"    column="audit_by"    />
@@ -364,6 +365,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                rs.update_by,
                rs.update_time,
                rs.remark,
+               rs.ship_ref_status,
                null as sId, null as supplierCode, null as supplierName,
                w.id wId,w.code warehouseCode,w.name warehouseName,
                d.id dId,d.code departmentCode,d.name departmentName,
@@ -379,6 +381,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="departmentId != null "> and rs.department_id = #{departmentId}</if>
         <if test="goodsStatus != null "> and rs.refund_status = #{goodsStatus}</if>
         <if test="goodsType != null "> and rs.refund_type = #{goodsType}</if>
+        <if test="shipRefStatus != null"> and coalesce(rs.ship_ref_status,0)=#{shipRefStatus}</if>
         <if test="auditDate != null "> and rs.audit_date = #{auditDate}</if>
         <choose>
             <when test="timeField != null and timeField == 'auditDate'">
@@ -392,7 +395,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </choose>
         group by rs.id, rs.refund_no, rs.refund_date, rs.warehouse_id, rs.department_id,
                  rs.refund_status, rs.refund_type, rs.del_flag, rs.audit_date, rs.audit_by, rs.create_by,
-                 rs.create_time, rs.update_by, rs.update_time, rs.remark,
+                 rs.create_time, rs.update_by, rs.update_time, rs.remark, rs.ship_ref_status,
                  w.id, w.code, w.name,
                  d.id, d.code, d.name
         order by
@@ -415,7 +418,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                a.del_flag,
                a.audit_date,
                a.audit_by,
-               a.create_by, a.create_time, a.update_by, a.update_time, a.remark,
+               a.create_by, a.create_time, a.update_by, a.update_time, a.remark, a.ship_ref_status,
                b.id as sub_id, b.paren_id as sub_paren_id, b.material_id as sub_material_id, b.qty as sub_qty,
                b.price as sub_price, b.amt as sub_amt, b.batch_no as sub_batch_no, b.batch_number as sub_batch_number,
                null as sub_master_barcode, null as sub_secondary_barcode,
@@ -426,6 +429,23 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         left join gz_refund_stock_entry b on b.paren_id = a.id and b.del_flag != 1
         where a.id = #{id} and a.del_flag != 1 and a.tenant_id = #{scopedTenantId}
     </select>
+
+    <select id="countRefundStockEntryLines" resultType="long">
+        select count(1) from gz_refund_stock_entry where paren_id=#{refundStockId} and (del_flag is null or del_flag != 1)
+    </select>
+
+    <select id="countShipOccupiedRefundStockEntryLines" resultType="long">
+        select count(distinct r.src_detail_id)
+        from gz_shipment_entry_ref r
+        where r.src_bill_kind='GZ_REFUND_STOCK'
+          and r.src_main_id = CONVERT(CAST(#{refundStockId} AS CHAR) USING utf8mb4)
+          and (r.is_deleted=0 or r.is_deleted is null)
+          and r.src_detail_id is not null and trim(r.src_detail_id)!=''
+    </select>
+
+    <update id="updateShipRefStatus">
+        update gz_refund_stock set ship_ref_status=#{shipRefStatus} where id=#{id}
+    </update>
 
     <insert id="insertGzRefundStock" parameterType="GzRefundGoods" useGeneratedKeys="true" keyProperty="id">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />

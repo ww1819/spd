@@ -12,8 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.spd.common.core.controller.BaseController;
 import com.spd.common.core.domain.AjaxResult;
-import com.spd.gz.domain.GzDepotInventory;
 import com.spd.gz.domain.GzOrder;
+import com.spd.gz.domain.GzRefundGoods;
+import com.spd.gz.domain.GzRefundGoodsEntry;
 import com.spd.gz.domain.GzShipment;
 import com.spd.gz.domain.GzShipmentEntry;
 import com.spd.gz.service.IGzRefDocService;
@@ -64,6 +65,35 @@ public class GzRefDocController extends BaseController
     public AjaxResult shipmentLinesForTk(@PathVariable Long shipmentId, @RequestParam Long departmentId)
     {
         List<GzShipmentEntry> list = gzRefDocService.listShipmentLinesForTk(shipmentId, departmentId);
+        return success(list);
+    }
+
+    @PreAuthorize("@ss.hasPermi('gz:refDoc:query')")
+    @GetMapping("/refundStock/audited")
+    public AjaxResult listAuditedRefundStock(GzRefundGoods query)
+    {
+        return success(gzRefDocService.listAuditedRefundStock(query));
+    }
+
+    @PreAuthorize("@ss.hasPermi('gz:refDoc:query')")
+    @GetMapping("/refundStock/{id}/linesForShip")
+    public AjaxResult refundStockLinesForShip(@PathVariable Long id,
+            @RequestParam Long warehouseId,
+            @RequestParam(required = false) Long excludeShipmentId)
+    {
+        List<GzRefundGoodsEntry> list = gzRefDocService.listRefundStockLinesForShip(id, warehouseId, excludeShipmentId);
+        return success(list);
+    }
+
+    @PreAuthorize("@ss.hasPermi('gz:refDoc:query')")
+    @GetMapping("/refundStock/{id}/linesForTh")
+    public AjaxResult refundStockLinesForTh(@PathVariable Long id,
+            @RequestParam Long warehouseId,
+            @RequestParam(required = false) Long supplierId,
+            @RequestParam(required = false) Long excludeRefundGoodsId)
+    {
+        List<GzRefundGoodsEntry> list = gzRefDocService.listRefundStockLinesForTh(
+            id, warehouseId, supplierId, excludeRefundGoodsId);
         return success(list);
     }
 }

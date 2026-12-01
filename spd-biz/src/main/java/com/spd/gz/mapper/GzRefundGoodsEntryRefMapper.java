@@ -12,4 +12,12 @@ public interface GzRefundGoodsEntryRefMapper
     int deleteByParenRefundGoodsId(@Param("parenId") Long parenId);
 
     int deleteByTgtMainIdAndKind(@Param("tgtMainId") String tgtMainId, @Param("tgtBillKind") String tgtBillKind);
+
+    List<GzRefundGoodsEntryRef> selectByTgtMainId(@Param("tgtMainId") String tgtMainId, @Param("tgtBillKind") String tgtBillKind);
+
+    List<GzRefundGoodsEntryRef> selectOccupiedRefs(@Param("srcBillKind") String srcBillKind,
+        @Param("tgtBillKind") String tgtBillKind,
+        @Param("srcMainId") String srcMainId,
+        @Param("excludeTgtMainId") String excludeTgtMainId,
+        @Param("srcDetailIds") List<String> srcDetailIds);
 }

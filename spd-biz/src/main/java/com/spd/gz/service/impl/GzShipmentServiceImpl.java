@@ -132,6 +132,7 @@ public class GzShipmentServiceImpl implements IGzShipmentService
         }
         gzShipment.setMaterialList(materialList);
         enrichShipmentDetailDisplay(gzShipment);
+        gzLineRefWriteService.hydrateShipmentEntryRefs(gzShipment);
         return gzShipment;
     }
 
@@ -318,6 +319,7 @@ public class GzShipmentServiceImpl implements IGzShipmentService
         int filteredCount = insertGzShipmentEntry(gzShipment);
         gzShipment.setDedupFilteredCount(filteredCount);
         gzLineRefWriteService.assertBarcodeNotOccupiedByOthers(gzShipment.getGzShipmentEntryList(), gzShipment.getId());
+        gzLineRefWriteService.assertRefundStockNotOccupiedByOthers(gzShipment.getGzShipmentEntryList(), gzShipment.getId());
         gzLineRefWriteService.persistOutboundRefs(gzShipment, gzShipment.getGzShipmentEntryList());
         return rows;
     }
@@ -370,6 +372,7 @@ public class GzShipmentServiceImpl implements IGzShipmentService
         int filteredCount = syncGzShipmentEntry(gzShipment);
         gzShipment.setDedupFilteredCount(filteredCount);
         gzLineRefWriteService.assertBarcodeNotOccupiedByOthers(gzShipment.getGzShipmentEntryList(), gzShipment.getId());
+        gzLineRefWriteService.assertRefundStockNotOccupiedByOthers(gzShipment.getGzShipmentEntryList(), gzShipment.getId());
         gzLineRefWriteService.persistOutboundRefs(gzShipment, gzShipment.getGzShipmentEntryList());
         return gzShipmentMapper.updateGzShipment(gzShipment);
     }
@@ -1016,7 +1019,9 @@ public class GzShipmentServiceImpl implements IGzShipmentService
             sh.setRefAcceptanceId(boundRefId);
         }
         boolean anyRefLine = false;
+        boolean anyRefundStockLine = false;
         String firstRefAcceptanceId = null;
+        String firstRefundStockId = null;
         if (entries != null)
         {
             for (GzShipmentEntry e : entries)
@@ -1025,7 +1030,13 @@ public class GzShipmentServiceImpl implements IGzShipmentService
                 {
                     continue;
                 }
-                if (hasShipmentAcceptanceRef(e))
+                boolean acc = hasShipmentAcceptanceRef(e);
+                boolean rs = hasShipmentRefundStockRef(e);
+                if (acc && rs)
+                {
+                    throw new ServiceException("同一明细不可同时引用备货验收单与备货退库单");
+                }
+                if (acc)
                 {
                     anyRefLine = true;
                     if (firstRefAcceptanceId == null)
@@ -1037,7 +1048,50 @@ public class GzShipmentServiceImpl implements IGzShipmentService
                         throw new ServiceException("引用模式下明细须来自同一张备货验收单");
                     }
                 }
+                if (rs)
+                {
+                    anyRefundStockLine = true;
+                    String rsId = e.getRefSrcRefundStockId().trim();
+                    if (firstRefundStockId == null)
+                    {
+                        firstRefundStockId = rsId;
+                    }
+                    else if (!firstRefundStockId.equals(rsId))
+                    {
+                        throw new ServiceException("引用模式下明细须来自同一张备货退库单");
+                    }
+                }
             }
+        }
+        if (anyRefLine && anyRefundStockLine)
+        {
+            throw new ServiceException("不可混用备货验收引用与备货退库引用");
+        }
+        if (anyRefundStockLine)
+        {
+            if (StringUtils.isNotEmpty(boundRefId))
+            {
+                throw new ServiceException("已绑定验收单的出库单不能改为引用退库单");
+            }
+            if (existingShipmentHasRefundStockRef(existing))
+            {
+                if (existing.getWarehouseId() != null && !existing.getWarehouseId().equals(sh.getWarehouseId()))
+                {
+                    throw new ServiceException("引用退库后不可更改出库仓库");
+                }
+                if (existing.getDepartmentId() != null && !existing.getDepartmentId().equals(sh.getDepartmentId()))
+                {
+                    throw new ServiceException("引用退库后不可更改出库科室");
+                }
+            }
+            for (GzShipmentEntry e : entries)
+            {
+                if (e != null && !hasShipmentRefundStockRef(e))
+                {
+                    throw new ServiceException("退库引用模式下不允许混入其他来源的明细");
+                }
+            }
+            return;
         }
         if (StringUtils.isNotEmpty(boundRefId))
         {
@@ -1080,7 +1134,7 @@ public class GzShipmentServiceImpl implements IGzShipmentService
         {
             for (GzShipmentEntry e : entries)
             {
-                if (e != null && hasShipmentAcceptanceRef(e))
+                if (e != null && (hasShipmentAcceptanceRef(e) || StringUtils.isNotEmpty(e.getRefSrcRefundStockId())))
                 {
                     throw new ServiceException("非引用模式下不允许保存引用来源字段的明细");
                 }
@@ -1094,9 +1148,34 @@ public class GzShipmentServiceImpl implements IGzShipmentService
             && (StringUtils.isNotEmpty(e.getRefSrcBarcodeLineId()) || StringUtils.isNotEmpty(e.getRefSrcOrderEntryId()));
     }
 
+    private boolean hasShipmentRefundStockRef(GzShipmentEntry e)
+    {
+        return e != null && StringUtils.isNotEmpty(e.getRefSrcRefundStockId())
+            && StringUtils.isNotEmpty(e.getRefSrcRefundStockEntryId());
+    }
+
+    private boolean existingShipmentHasRefundStockRef(GzShipment existing)
+    {
+        if (existing == null || existing.getGzShipmentEntryList() == null)
+        {
+            return false;
+        }
+        for (GzShipmentEntry old : existing.getGzShipmentEntryList())
+        {
+            if (hasShipmentRefundStockRef(old))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String buildShipmentRefDedupKey(GzShipmentEntry e) {
         if (e == null) {
             return null;
+        }
+        if (StringUtils.isNotEmpty(e.getRefSrcRefundStockEntryId())) {
+            return "RS_ENTRY#" + e.getRefSrcRefundStockEntryId().trim();
         }
         if (StringUtils.isNotEmpty(e.getRefSrcBarcodeLineId())) {
             return "ACC_BARCODE#" + e.getRefSrcBarcodeLineId().trim();

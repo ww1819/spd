@@ -113,6 +113,20 @@ public class StkIoBill extends BaseEntity
     private String hisPushStatus;
     private String hisPushMsg;
     private Date hisPushTime;
+    /** 2.5.41 inStockStatus */
+    private String hisInStockStatus;
+    /** 推送快照 storageDeptId */
+    private String hisStorageDeptId;
+    /** 推送快照 pharmacyDeptId */
+    private String hisPharmacyDeptId;
+    /** 2.5.41 spdMainId */
+    private String hisSpdMainId;
+    /** 2.5.41 saveCorrelationFlag */
+    private String hisSaveCorrelationFlag;
+    /** 2.5.42 isReturnToSupplier */
+    private String hisIsReturnToSupplier;
+    /** HIS traceId */
+    private String hisTraceId;
 
     /** 供应商对象 */
     private FdSupplier supplier;
@@ -298,6 +312,13 @@ public class StkIoBill extends BaseEntity
 
     /** 领用人姓名（引用科室申领/库房申请时展示，来自科室申领审核人） */
     private String recipientName;
+
+    /** 整单作废：0否 1是（引用选择窗「全部作废」） */
+    private Integer voidWholeFlag;
+    private String voidWholeBy;
+    private String voidWholeByName;
+    private Date voidWholeTime;
+    private String voidWholeReason;
 
     /** 引用配送单入库：配送侧仓库ID快照（varchar） */
     private String deliveryRefWarehouseId;
@@ -1066,6 +1087,46 @@ public class StkIoBill extends BaseEntity
         this.recipientName = recipientName;
     }
 
+    public Integer getVoidWholeFlag() {
+        return voidWholeFlag;
+    }
+
+    public void setVoidWholeFlag(Integer voidWholeFlag) {
+        this.voidWholeFlag = voidWholeFlag;
+    }
+
+    public String getVoidWholeBy() {
+        return voidWholeBy;
+    }
+
+    public void setVoidWholeBy(String voidWholeBy) {
+        this.voidWholeBy = voidWholeBy;
+    }
+
+    public String getVoidWholeByName() {
+        return voidWholeByName;
+    }
+
+    public void setVoidWholeByName(String voidWholeByName) {
+        this.voidWholeByName = voidWholeByName;
+    }
+
+    public Date getVoidWholeTime() {
+        return voidWholeTime;
+    }
+
+    public void setVoidWholeTime(Date voidWholeTime) {
+        this.voidWholeTime = voidWholeTime;
+    }
+
+    public String getVoidWholeReason() {
+        return voidWholeReason;
+    }
+
+    public void setVoidWholeReason(String voidWholeReason) {
+        this.voidWholeReason = voidWholeReason;
+    }
+
     public String getDeliveryRefWarehouseId()
     {
         return deliveryRefWarehouseId;
@@ -1188,5 +1249,61 @@ public class StkIoBill extends BaseEntity
 
     public void setHisPushTime(Date hisPushTime) {
         this.hisPushTime = hisPushTime;
+    }
+
+    public String getHisInStockStatus() {
+        return hisInStockStatus;
+    }
+
+    public void setHisInStockStatus(String hisInStockStatus) {
+        this.hisInStockStatus = hisInStockStatus;
+    }
+
+    public String getHisStorageDeptId() {
+        return hisStorageDeptId;
+    }
+
+    public void setHisStorageDeptId(String hisStorageDeptId) {
+        this.hisStorageDeptId = hisStorageDeptId;
+    }
+
+    public String getHisPharmacyDeptId() {
+        return hisPharmacyDeptId;
+    }
+
+    public void setHisPharmacyDeptId(String hisPharmacyDeptId) {
+        this.hisPharmacyDeptId = hisPharmacyDeptId;
+    }
+
+    public String getHisSpdMainId() {
+        return hisSpdMainId;
+    }
+
+    public void setHisSpdMainId(String hisSpdMainId) {
+        this.hisSpdMainId = hisSpdMainId;
+    }
+
+    public String getHisSaveCorrelationFlag() {
+        return hisSaveCorrelationFlag;
+    }
+
+    public void setHisSaveCorrelationFlag(String hisSaveCorrelationFlag) {
+        this.hisSaveCorrelationFlag = hisSaveCorrelationFlag;
+    }
+
+    public String getHisIsReturnToSupplier() {
+        return hisIsReturnToSupplier;
+    }
+
+    public void setHisIsReturnToSupplier(String hisIsReturnToSupplier) {
+        this.hisIsReturnToSupplier = hisIsReturnToSupplier;
+    }
+
+    public String getHisTraceId() {
+        return hisTraceId;
+    }
+
+    public void setHisTraceId(String hisTraceId) {
+        this.hisTraceId = hisTraceId;
     }
 }

@@ -54,6 +54,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="deleteTime"    column="delete_time"    />
         <result property="settlementType"    column="settlement_type"    />
         <result property="docRefStatus"    column="doc_ref_status"    />
+        <result property="voidWholeFlag"    column="void_whole_flag"    />
+        <result property="voidWholeBy"    column="void_whole_by"    />
+        <result property="voidWholeByName"    column="void_whole_by_name"    />
+        <result property="voidWholeTime"    column="void_whole_time"    />
+        <result property="voidWholeReason"    column="void_whole_reason"    />
         <result property="dApplyId"    column="d_apply_id"    />
         <result property="whWarehouseApplyId"    column="wh_warehouse_apply_id"    />
         <result property="whWarehouseApplyBillNo"    column="wh_warehouse_apply_bill_no"    />
@@ -65,9 +70,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="deliveryRefSupplierName"    column="delivery_ref_supplier_name"    />
         <result property="deliveryRefDeptId"    column="delivery_ref_dept_id"    />
         <result property="deliveryRefDeptName"    column="delivery_ref_dept_name"    />
+        <result property="hisInStockStatus"    column="his_in_stock_status"    />
+        <result property="hisStorageDeptId"    column="his_storage_dept_id"    />
+        <result property="hisPharmacyDeptId"    column="his_pharmacy_dept_id"    />
+        <result property="hisSpdMainId"    column="his_spd_main_id"    />
+        <result property="hisSaveCorrelationFlag"    column="his_save_correlation_flag"    />
+        <result property="hisIsReturnToSupplier"    column="his_is_return_to_supplier"    />
         <result property="hisPushStatus"    column="his_push_status"    />
         <result property="hisPushMsg"    column="his_push_msg"    />
         <result property="hisPushTime"    column="his_push_time"    />
+        <result property="hisTraceId"    column="his_trace_id"    />
         <result property="printDate"    column="print_date"    />
         <result property="printPerson"    column="print_person"    />
 
@@ -172,10 +184,19 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="hisPharmacyStockId" column="sub_his_pharmacy_stock_id" />
         <result property="hisStorageStockId" column="sub_his_storage_stock_id" />
         <result property="hisStockQueryId" column="sub_his_stock_query_id" />
+        <result property="buyPrice" column="sub_buy_price" />
+        <result property="retailPrice" column="sub_retail_price" />
+        <result property="invoiceCode" column="sub_invoice_code" />
         <result property="hisPushStatus" column="sub_his_push_status" />
         <result property="hisPushMsg" column="sub_his_push_msg" />
         <result property="hisDrugId" column="sub_his_drug_id" />
         <result property="hisDrugSpecPackingId" column="sub_his_drug_spec_packing_id" />
+        <result property="lineVoidStatus" column="sub_line_void_status" />
+        <result property="lineVoidQty" column="sub_line_void_qty" />
+        <result property="lineVoidBy" column="sub_line_void_by" />
+        <result property="lineVoidByName" column="sub_line_void_by_name" />
+        <result property="lineVoidTime" column="sub_line_void_time" />
+        <result property="lineVoidReason" column="sub_line_void_reason" />
         <association property="material" javaType="FdMaterial" resultMap="materialResult" />
     </resultMap>
 
@@ -223,8 +244,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </association>
     </resultMap>
 
-    <!-- 源单被下游引用聚合状态：NONE 未引用 / PARTIAL 部分 / FULL 全部（按 hc_doc_bill_ref 汇总）
-         注意：stk_* 与 hc_doc_bill_ref 字符集/排序规则可能不一致，比较时统一 COLLATE，避免非法 mix 或隐式转换拖慢 -->
+    <!-- 源单被下游引用聚合状态：NONE/PARTIAL/FULL。
+         params.docRefType 有值时仅统计该通道（如 RK_TO_CK / RK_TO_TH），避免出库与退货选择窗串状态；
+         未传则汇总全部 ref_type（列表总览）。
+         stk_* 与 hc_doc_bill_ref 字符集可能不一致，比较时统一 COLLATE。 -->
     <sql id="docRefStatusScalarExpr">
         (SELECT CASE
             WHEN NOT EXISTS (
@@ -233,21 +256,33 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             ) THEN 'NONE'
             WHEN NOT EXISTS (
                 SELECT 1 FROM hc_doc_bill_ref r0
+                INNER JOIN stk_io_bill tb0 ON tb0.tenant_id = r0.tenant_id
+                    AND tb0.id = CAST(NULLIF(TRIM(r0.tgt_bill_id), '') AS UNSIGNED)
+                    AND (tb0.del_flag IS NULL OR tb0.del_flag != 1)
                 WHERE r0.src_bill_id = CONVERT(CAST(stk.id AS CHAR) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
                   AND r0.tenant_id = CONVERT(stk.tenant_id USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
                   AND (r0.del_flag = 0 OR r0.del_flag IS NULL)
+                  <if test="params != null and params.docRefType != null and params.docRefType != ''">
+                      AND r0.ref_type = #{params.docRefType}
+                  </if>
             ) THEN 'NONE'
             WHEN NOT EXISTS (
                 SELECT 1 FROM stk_io_bill_entry e
                 WHERE e.paren_id = stk.id AND (e.del_flag IS NULL OR e.del_flag != 1)
-                  AND IFNULL(e.qty, 0) &gt; 0
+                  AND GREATEST(0, IFNULL(e.qty, 0) - IFNULL(e.line_void_qty, 0)) &gt; 0
                   AND IFNULL((
                       SELECT SUM(r.ref_qty) FROM hc_doc_bill_ref r
+                      INNER JOIN stk_io_bill tb ON tb.tenant_id = r.tenant_id
+                          AND tb.id = CAST(NULLIF(TRIM(r.tgt_bill_id), '') AS UNSIGNED)
+                          AND (tb.del_flag IS NULL OR tb.del_flag != 1)
                       WHERE r.src_bill_id = CONVERT(CAST(stk.id AS CHAR) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
                         AND r.src_entry_id = CONVERT(CAST(e.id AS CHAR) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
                         AND r.tenant_id = CONVERT(stk.tenant_id USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
                         AND (r.del_flag = 0 OR r.del_flag IS NULL)
-                  ), 0) &lt; IFNULL(e.qty, 0)
+                        <if test="params != null and params.docRefType != null and params.docRefType != ''">
+                            AND r.ref_type = #{params.docRefType}
+                        </if>
+                  ), 0) &lt; GREATEST(0, IFNULL(e.qty, 0) - IFNULL(e.line_void_qty, 0))
             ) THEN 'FULL'
             ELSE 'PARTIAL'
         END)
@@ -258,7 +293,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 				stk.bill_status, stk.user_id stk_user_id, stk.bill_type, stk.del_flag, stk.tenant_id, stk.delete_by, stk.delete_time, stk.settlement_type, stk.audit_date, stk.create_by, stk.create_time,
 				stk.update_by, stk.update_time, stk.remark,stk.del_person,stk.telephone,stk.recipient_name,stk.total_amount,stk.invoice_number,stk.invoice_amount,
 				stk.invoice_time,stk.pro_person,stk.return_reason,stk.is_month_init,stk.receipt_confirm_status,stk.audit_by,
-				stk.his_push_status,stk.his_push_msg,stk.his_push_time,stk.print_date,stk.print_person,
+				stk.his_in_stock_status,stk.his_storage_dept_id,stk.his_pharmacy_dept_id,stk.his_spd_main_id,
+				stk.his_save_correlation_flag,stk.his_is_return_to_supplier,
+				stk.his_push_status,stk.his_push_msg,stk.his_push_time,stk.his_trace_id,stk.print_date,stk.print_person,
+				stk.void_whole_flag,stk.void_whole_by,stk.void_whole_by_name,stk.void_whole_time,stk.void_whole_reason,
 				stk.d_apply_id,stk.wh_warehouse_apply_id,stk.wh_warehouse_apply_bill_no,
 				stk.dep_purchase_apply_id,stk.dep_purchase_apply_bill_no,
 				stk.delivery_ref_warehouse_id,stk.delivery_ref_warehouse_name,stk.delivery_ref_supplier_id,
@@ -351,11 +389,62 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="receiptConfirmStatus != null "> and stk.receipt_confirm_status = #{receiptConfirmStatus}</if>
         <if test="materialId != null and materialId != ''"> and exists (select 1 from stk_io_bill_entry e where e.paren_id = stk.id and (e.del_flag is null or e.del_flag != 1) and e.material_id = #{materialId})</if>
         <if test="materialName != null and materialName != ''"> and exists (select 1 from stk_io_bill_entry e inner join fd_material m on e.material_id = m.id where e.paren_id = stk.id and (e.del_flag is null or e.del_flag != 1) and (m.name like concat('%', #{materialName}, '%') or m.code like concat('%', #{materialName}, '%')))</if>
-        <if test="params != null and params.docRefStatus != null and params.docRefStatus != ''">
-            and <include refid="docRefStatusScalarExpr"/> = #{params.docRefStatus}
-        </if>
-        <!-- 退货引用科室退库：仅展示明细供应商唯一（去重后≤1）的退库单，避免串供应商 -->
-        <if test="params != null and params.uniformTkEntrySupplierOnly != null and params.uniformTkEntrySupplierOnly == '1'">
+        <!-- 引用选择窗 Sheet：none|partial|full|lineVoid|wholeVoid|all；优先于 docRefStatus 单值 -->
+        <choose>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'all'">
+                <!-- 全部单据：不加引用/作废过滤 -->
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'none'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and <include refid="docRefStatusScalarExpr"/> = 'NONE'
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'partial'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and <include refid="docRefStatusScalarExpr"/> = 'PARTIAL'
+                and not exists (
+                    select 1 from stk_io_bill_entry ev
+                    where ev.paren_id = stk.id and (ev.del_flag is null or ev.del_flag != 1)
+                      and coalesce(ev.line_void_qty, 0) &gt; 0
+                )
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'full'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and <include refid="docRefStatusScalarExpr"/> = 'FULL'
+                and not exists (
+                    select 1 from stk_io_bill_entry ev
+                    where ev.paren_id = stk.id and (ev.del_flag is null or ev.del_flag != 1)
+                      and coalesce(ev.line_void_qty, 0) &gt; 0
+                )
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'lineVoid'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and exists (
+                    select 1 from stk_io_bill_entry ev
+                    where ev.paren_id = stk.id and (ev.del_flag is null or ev.del_flag != 1)
+                      and coalesce(ev.line_void_qty, 0) &gt; 0
+                )
+                and exists (
+                    select 1 from hc_doc_bill_ref r
+                    inner join stk_io_bill tb on tb.tenant_id = r.tenant_id
+                        and tb.id = cast(nullif(trim(r.tgt_bill_id), '') as unsigned)
+                        and (tb.del_flag is null or tb.del_flag != 1)
+                    where r.src_bill_id = CONVERT(CAST(stk.id AS CHAR) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+                      and r.tenant_id = CONVERT(stk.tenant_id USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+                      and (r.del_flag = 0 or r.del_flag is null)
+                      <if test="params != null and params.docRefType != null and params.docRefType != ''">
+                          and r.ref_type = #{params.docRefType}
+                      </if>
+                )
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'wholeVoid'">
+                and coalesce(stk.void_whole_flag, 0) = 1
+            </when>
+            <when test="params != null and params.docRefStatus != null and params.docRefStatus != ''">
+                and <include refid="docRefStatusScalarExpr"/> = #{params.docRefStatus}
+            </when>
+        </choose>
+        <!-- 退货引用：仅展示明细供应商唯一（去重后≤1）的源单，避免串供应商导致表头/明细不一致 -->
+        <if test="params != null and (params.uniformEntrySupplierOnly == '1' or params.uniformTkEntrySupplierOnly == '1')">
             and (
                 select count(distinct nullif(trim(e.suppler_id), ''))
                 from stk_io_bill_entry e
@@ -502,10 +591,59 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="receiptConfirmStatus != null "> and stk.receipt_confirm_status = #{receiptConfirmStatus}</if>
         <if test="materialId != null and materialId != ''"> and exists (select 1 from stk_io_bill_entry e where e.paren_id = stk.id and (e.del_flag is null or e.del_flag != 1) and e.material_id = #{materialId})</if>
         <if test="materialName != null and materialName != ''"> and exists (select 1 from stk_io_bill_entry e inner join fd_material m on e.material_id = m.id where e.paren_id = stk.id and (e.del_flag is null or e.del_flag != 1) and (m.name like concat('%', #{materialName}, '%') or m.code like concat('%', #{materialName}, '%')))</if>
-        <if test="params != null and params.docRefStatus != null and params.docRefStatus != ''">
-            and <include refid="docRefStatusScalarExpr"/> = #{params.docRefStatus}
-        </if>
-        <if test="params != null and params.uniformTkEntrySupplierOnly != null and params.uniformTkEntrySupplierOnly == '1'">
+        <choose>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'all'">
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'none'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and <include refid="docRefStatusScalarExpr"/> = 'NONE'
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'partial'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and <include refid="docRefStatusScalarExpr"/> = 'PARTIAL'
+                and not exists (
+                    select 1 from stk_io_bill_entry ev
+                    where ev.paren_id = stk.id and (ev.del_flag is null or ev.del_flag != 1)
+                      and coalesce(ev.line_void_qty, 0) &gt; 0
+                )
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'full'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and <include refid="docRefStatusScalarExpr"/> = 'FULL'
+                and not exists (
+                    select 1 from stk_io_bill_entry ev
+                    where ev.paren_id = stk.id and (ev.del_flag is null or ev.del_flag != 1)
+                      and coalesce(ev.line_void_qty, 0) &gt; 0
+                )
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'lineVoid'">
+                and coalesce(stk.void_whole_flag, 0) = 0
+                and exists (
+                    select 1 from stk_io_bill_entry ev
+                    where ev.paren_id = stk.id and (ev.del_flag is null or ev.del_flag != 1)
+                      and coalesce(ev.line_void_qty, 0) &gt; 0
+                )
+                and exists (
+                    select 1 from hc_doc_bill_ref r
+                    inner join stk_io_bill tb on tb.tenant_id = r.tenant_id
+                        and tb.id = cast(nullif(trim(r.tgt_bill_id), '') as unsigned)
+                        and (tb.del_flag is null or tb.del_flag != 1)
+                    where r.src_bill_id = CONVERT(CAST(stk.id AS CHAR) USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+                      and r.tenant_id = CONVERT(stk.tenant_id USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+                      and (r.del_flag = 0 or r.del_flag is null)
+                      <if test="params != null and params.docRefType != null and params.docRefType != ''">
+                          and r.ref_type = #{params.docRefType}
+                      </if>
+                )
+            </when>
+            <when test="params != null and params.docRefSheet != null and params.docRefSheet == 'wholeVoid'">
+                and coalesce(stk.void_whole_flag, 0) = 1
+            </when>
+            <when test="params != null and params.docRefStatus != null and params.docRefStatus != ''">
+                and <include refid="docRefStatusScalarExpr"/> = #{params.docRefStatus}
+            </when>
+        </choose>
+        <if test="params != null and (params.uniformEntrySupplierOnly == '1' or params.uniformTkEntrySupplierOnly == '1')">
             and (
                 select count(distinct nullif(trim(e.suppler_id), ''))
                 from stk_io_bill_entry e
@@ -1271,7 +1409,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 a.delivery_ref_supplier_name, a.delivery_ref_dept_id, a.delivery_ref_dept_name,
                 a.del_person,a.telephone,a.recipient_name,a.total_amount,a.invoice_number,a.invoice_amount,
 				a.invoice_time,a.pro_person,a.return_reason,a.is_month_init,a.receipt_confirm_status,a.audit_by,
-                a.his_push_status,a.his_push_msg,a.his_push_time,
+                a.his_in_stock_status,a.his_storage_dept_id,a.his_pharmacy_dept_id,a.his_spd_main_id,
+                a.his_save_correlation_flag,a.his_is_return_to_supplier,
+                a.his_push_status,a.his_push_msg,a.his_push_time,a.his_trace_id,a.print_date,a.print_person,
+                a.void_whole_flag,a.void_whole_by,a.void_whole_by_name,a.void_whole_time,a.void_whole_reason,
                 b.id as sub_id, b.paren_id as sub_paren_id, b.bill_no as sub_bill_no, b.commodity_id as sub_commodity_id, b.material_id as sub_material_id,
                 b.material_name as sub_entry_material_name, b.material_speci as sub_entry_material_speci, b.material_model as sub_entry_material_model, b.material_factory_id as sub_entry_material_factory_id,
                 b.unit_price as sub_unit_price, b.qty as sub_qty, b.price as sub_price,
@@ -1285,8 +1426,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 b.warehouse_id_str as sub_warehouse_id_str, b.supplier_id_str as sub_supplier_id_str, b.department_id_str as sub_department_id_str,
                 b.his_memo as sub_his_memo, b.his_spd_detail_id as sub_his_spd_detail_id, b.his_pharmacy_stock_id as sub_his_pharmacy_stock_id,
                 b.his_storage_stock_id as sub_his_storage_stock_id, b.his_stock_query_id as sub_his_stock_query_id,
+                b.buy_price as sub_buy_price, b.retail_price as sub_retail_price, b.invoice_code as sub_invoice_code,
                 b.his_push_status as sub_his_push_status, b.his_push_msg as sub_his_push_msg,
                 b.his_drug_id as sub_his_drug_id, b.his_drug_spec_packing_id as sub_his_drug_spec_packing_id,
+                b.line_void_status as sub_line_void_status, b.line_void_qty as sub_line_void_qty,
+                b.line_void_by as sub_line_void_by, b.line_void_by_name as sub_line_void_by_name,
+                b.line_void_time as sub_line_void_time, b.line_void_reason as sub_line_void_reason,
                 au.nick_name auditNickName,au.user_name auditUserName,
                cu.nick_name createrNickName,cu.user_name createrUserName,
                wh.id as wId, wh.code as warehouseCode, wh.name as warehouseName,

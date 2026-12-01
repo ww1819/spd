@@ -52,6 +52,9 @@ public class GzOrder extends BaseEntity
     /** 出库引用状态：0未引用 1部分引用 2全部引用（仅 order_type=101） */
     private Integer shipmentRefStatus;
 
+    /** 退货引用状态：0未引用 1部分 2全部（备货验收被退货引用，与出库引用分通道） */
+    private Integer thRefStatus;
+
     /** 引用窗：当前仓库可引条码数（查询用，非表字段） */
     private Integer refAvailableCount;
 
@@ -191,6 +194,16 @@ public class GzOrder extends BaseEntity
     public void setShipmentRefStatus(Integer shipmentRefStatus)
     {
         this.shipmentRefStatus = shipmentRefStatus;
+    }
+
+    public Integer getThRefStatus()
+    {
+        return thRefStatus;
+    }
+
+    public void setThRefStatus(Integer thRefStatus)
+    {
+        this.thRefStatus = thRefStatus;
     }
 
     public Integer getRefAvailableCount()

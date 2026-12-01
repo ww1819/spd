@@ -87,6 +87,10 @@ public class GzShipmentEntry extends BaseEntity
     private String refSrcAcceptanceNo;
     private String refSrcOrderEntryId;
     private String refSrcBarcodeLineId;
+    /** 引用备货退库（非表字段） */
+    private String refSrcRefundStockId;
+    private String refSrcRefundStockNo;
+    private String refSrcRefundStockEntryId;
 
     public void setId(Long id) 
     {
@@ -231,6 +235,12 @@ public class GzShipmentEntry extends BaseEntity
     public void setRefSrcOrderEntryId(String refSrcOrderEntryId) { this.refSrcOrderEntryId = refSrcOrderEntryId; }
     public String getRefSrcBarcodeLineId() { return refSrcBarcodeLineId; }
     public void setRefSrcBarcodeLineId(String refSrcBarcodeLineId) { this.refSrcBarcodeLineId = refSrcBarcodeLineId; }
+    public String getRefSrcRefundStockId() { return refSrcRefundStockId; }
+    public void setRefSrcRefundStockId(String refSrcRefundStockId) { this.refSrcRefundStockId = refSrcRefundStockId; }
+    public String getRefSrcRefundStockNo() { return refSrcRefundStockNo; }
+    public void setRefSrcRefundStockNo(String refSrcRefundStockNo) { this.refSrcRefundStockNo = refSrcRefundStockNo; }
+    public String getRefSrcRefundStockEntryId() { return refSrcRefundStockEntryId; }
+    public void setRefSrcRefundStockEntryId(String refSrcRefundStockEntryId) { this.refSrcRefundStockEntryId = refSrcRefundStockEntryId; }
 
     @Override
     public String toString() {

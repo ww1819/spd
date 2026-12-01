@@ -4,6 +4,8 @@ import java.util.List;
 
 import com.spd.gz.domain.GzDepotInventory;
 import com.spd.gz.domain.GzOrder;
+import com.spd.gz.domain.GzRefundGoods;
+import com.spd.gz.domain.GzRefundGoodsEntry;
 import com.spd.gz.domain.GzShipment;
 import com.spd.gz.domain.GzShipmentEntry;
 import com.spd.gz.domain.vo.GzAcceptanceRefPreviewVo;
@@ -27,4 +29,19 @@ public interface IGzRefDocService
 
     /** 出库单明细中，在指定科室仍有库存的行（用于退库引用） */
     List<GzShipmentEntry> listShipmentLinesForTk(Long shipmentId, Long departmentId);
+
+    /** 已审核备货退库（refund_status=2），可选仓库、科室 */
+    List<GzRefundGoods> listAuditedRefundStock(GzRefundGoods query);
+
+    /**
+     * 退库明细中，指定仓库 gz_depot_inventory 数量大于 0、且未被其他出库占用的行。
+     * excludeShipmentId 排除当前出库单自身占用。
+     */
+    List<GzRefundGoodsEntry> listRefundStockLinesForShip(Long refundStockId, Long warehouseId, Long excludeShipmentId);
+
+    /**
+     * 退库明细中，指定仓库有库存且供应商与表头一致（明细供应商或库存供应商）的行，供退货引用。
+     * supplierId 为空时不按供应商收窄。excludeRefundGoodsId 排除当前退货单自身占用。
+     */
+    List<GzRefundGoodsEntry> listRefundStockLinesForTh(Long refundStockId, Long warehouseId, Long supplierId, Long excludeRefundGoodsId);
 }

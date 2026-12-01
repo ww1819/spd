@@ -13,6 +13,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="shipmentStatus"    column="shipment_status"    />
         <result property="shipmentType"    column="shipment_type"    />
         <result property="delFlag"    column="del_flag"    />
+        <result property="tkRefStatus"    column="tk_ref_status"    />
         <result property="auditDate"    column="audit_date"    />
         <result property="auditBy"    column="audit_by"    />
         <result property="auditByName"    column="audit_by_name"    />
@@ -95,7 +96,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectGzShipmentList" parameterType="GzShipment" resultMap="GzShipmentResult">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         select gs.id, gs.shipment_no, gs.department_id, gs.shipment_date, gs.warehouse_id,
-				gs.shipment_status, gs.shipment_type, gs.del_flag, gs.audit_date, gs.audit_by, gs.create_by,
+				gs.shipment_status, gs.shipment_type, gs.del_flag, gs.tk_ref_status, gs.audit_date, gs.audit_by, gs.create_by,
 				gs.create_time, gs.update_by, gs.update_time, gs.remark, gs.ref_acceptance_id,
 				w.id wId,w.code warehouseCode,w.name warehouseName,
 				d.id dId,d.code departmentCode,d.name departmentName,
@@ -118,6 +119,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="shipmentDate != null "> and gs.shipment_date = #{shipmentDate}</if>
         <if test="warehouseId != null "> and gs.warehouse_id = #{warehouseId}</if>
         <if test="shipmentStatus != null "> and gs.shipment_status = #{shipmentStatus}</if>
+        <if test="tkRefStatus != null "> and coalesce(gs.tk_ref_status, 0) = #{tkRefStatus}</if>
         <if test="shipmentType != null "> and gs.shipment_type = #{shipmentType}</if>
         <if test="auditDate != null "> and gs.audit_date = #{auditDate}</if>
         <choose>
@@ -333,5 +335,25 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           and paren_id = #{parenId}
           and tenant_id = #{scopedTenantId}
     </update>
+
+    <select id="countShipmentEntryLines" resultType="long">
+        select count(1) from gz_shipment_entry
+        where paren_id = #{shipmentId} and (del_flag is null or del_flag != 1)
+    </select>
+
+    <!-- 被备货退库占用的出库明细数（按 src_detail_id 去重） -->
+    <select id="countTkOccupiedShipmentEntryLines" resultType="long">
+        select count(distinct r.src_detail_id)
+        from gz_refund_goods_entry_ref r
+        where r.src_bill_kind = 'GZ_SHIPMENT'
+          and r.src_main_id = CONVERT(CAST(#{shipmentId} AS CHAR) USING utf8mb4)
+          and (r.is_deleted = 0 or r.is_deleted is null)
+          and r.src_detail_id is not null and trim(r.src_detail_id) != ''
+    </select>
+
+    <update id="updateTkRefStatus">
+        update gz_shipment set tk_ref_status = #{tkRefStatus} where id = #{id}
+    </update>
 </mapper>
+
 

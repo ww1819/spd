@@ -702,6 +702,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                     and coalesce(agg.linked_sum, 0) = 0
                     and coalesce(agg.pending_sum, 0) &gt; 0
                 </when>
+                <when test="ckRefSheet != null and ckRefSheet == 'all'">
+                    and dpa.purchase_bill_status = 2
+                </when>
                 <otherwise>
                     and (dpa.void_whole_flag = 0 or dpa.void_whole_flag is null)
                     and dpa.purchase_bill_status = 2

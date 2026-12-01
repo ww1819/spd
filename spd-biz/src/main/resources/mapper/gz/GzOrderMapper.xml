@@ -13,6 +13,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="departmentId"    column="department_id"    />
         <result property="applyDepartmentId"    column="apply_department_id"    />
         <result property="shipmentRefStatus"    column="shipment_ref_status"    />
+        <result property="thRefStatus"    column="th_ref_status"    />
         <result property="refAvailableCount"    column="refAvailableCount"    />
         <result property="orderStatus"    column="order_status"    />
         <result property="orderType"    column="order_type"    />
@@ -501,7 +502,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectAuditedAcceptanceForShipmentRef" parameterType="GzOrder" resultMap="GzOrderResult">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         select gz.id, gz.order_no, gz.suppler_id, gz.order_date, gz.warehouse_id,
-               gz.department_id, gz.apply_department_id, gz.shipment_ref_status,
+               gz.department_id, gz.apply_department_id, gz.shipment_ref_status, gz.th_ref_status,
                gz.order_status, gz.order_type, gz.del_flag, gz.audit_date, gz.audit_by,
                gz.is_follow_flag, gz.create_by, gz.create_time, gz.update_by, gz.update_time, gz.remark,
                gz.tenant_id,
@@ -544,6 +545,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
           )
         <if test="applyDepartmentId != null"> and gz.apply_department_id = #{applyDepartmentId}</if>
         <if test="shipmentRefStatus != null"> and IFNULL(gz.shipment_ref_status, 0) = #{shipmentRefStatus}</if>
+        <if test="thRefStatus != null"> and IFNULL(gz.th_ref_status,0)=#{thRefStatus}</if>
         <if test="orderNo != null and orderNo != ''"> and gz.order_no like concat('%', #{orderNo}, '%')</if>
         order by gz.audit_date desc, gz.id desc
     </select>
@@ -573,6 +575,29 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <update id="updateShipmentRefStatus">
         update gz_order
         set shipment_ref_status = #{shipmentRefStatus},
+            update_time = now()
+        where id = #{id}
+          and order_type = 101
+    </update>
+
+    <select id="countThOccupiedBarcodeLines" resultType="long">
+        select count(distinct r.src_detail_id)
+        from gz_refund_goods_entry_ref r
+        inner join gz_order_entry_inhospitalcode_list ic
+            on cast(ic.id as char(36)) = r.src_detail_id
+        where (r.is_deleted = 0 or r.is_deleted is null)
+          and r.src_bill_kind = 'GZ_ACCEPTANCE'
+          and r.tgt_bill_kind = 'GZ_REFUND_GOODS'
+          and r.src_main_id = cast(#{acceptanceOrderId} as char(36))
+          and ic.parent_id = #{acceptanceOrderId}
+          and IFNULL(ic.del_flag, 0) = 0
+          and r.src_detail_id is not null
+          and trim(r.src_detail_id) != ''
+    </select>
+
+    <update id="updateThRefStatus">
+        update gz_order
+        set th_ref_status = #{thRefStatus},
             update_time = now()
         where id = #{id}
           and order_type = 101

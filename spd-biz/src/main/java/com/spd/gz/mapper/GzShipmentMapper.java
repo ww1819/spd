@@ -98,5 +98,11 @@ public interface GzShipmentMapper
      * 按明细ID更新出库明细（增量更新）
      */
     int updateGzShipmentEntryById(GzShipmentEntry entry);
+
+    long countShipmentEntryLines(@Param("shipmentId") Long shipmentId);
+
+    long countTkOccupiedShipmentEntryLines(@Param("shipmentId") Long shipmentId);
+
+    int updateTkRefStatus(@Param("id") Long id, @Param("tkRefStatus") Integer tkRefStatus);
 }
 

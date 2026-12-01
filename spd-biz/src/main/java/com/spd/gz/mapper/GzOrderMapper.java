@@ -123,6 +123,10 @@ public interface GzOrderMapper
 
     int updateShipmentRefStatus(@Param("id") Long id, @Param("shipmentRefStatus") Integer shipmentRefStatus);
 
+    long countThOccupiedBarcodeLines(@Param("acceptanceOrderId") Long acceptanceOrderId);
+
+    int updateThRefStatus(@Param("id") Long id, @Param("thRefStatus") Integer thRefStatus);
+
     /**
      * 新增院内码明细列表
      */

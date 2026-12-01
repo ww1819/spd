@@ -12,6 +12,34 @@
         </foreach>
     </insert>
 
+    <select id="selectByTgtMainId" resultType="GzRefundGoodsEntryRef">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select id, refund_goods_entry_id as refundGoodsEntryId, src_bill_kind as srcBillKind, src_main_id as srcMainId,
+               src_bill_no as srcBillNo, src_detail_id as srcDetailId, tgt_bill_kind as tgtBillKind,
+               tgt_main_id as tgtMainId, tgt_entry_id as tgtEntryId, src_in_hospital_code as srcInHospitalCode
+        from gz_refund_goods_entry_ref
+        where ifnull(is_deleted, 0) = 0
+          and tgt_main_id = #{tgtMainId}
+          and tgt_bill_kind = #{tgtBillKind}
+          and tenant_id = #{scopedTenantId}
+    </select>
+
+    <select id="selectOccupiedRefs" resultType="GzRefundGoodsEntryRef">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select src_detail_id as srcDetailId, tgt_bill_no as tgtBillNo, src_in_hospital_code as srcInHospitalCode
+        from gz_refund_goods_entry_ref
+        where ifnull(is_deleted, 0) = 0
+          and src_bill_kind = #{srcBillKind}
+          and tgt_bill_kind = #{tgtBillKind}
+          and tenant_id = #{scopedTenantId}
+        <if test="srcMainId != null and srcMainId != ''">and src_main_id = #{srcMainId}</if>
+        <if test="excludeTgtMainId != null and excludeTgtMainId != ''">and tgt_main_id != #{excludeTgtMainId}</if>
+        <if test="srcDetailIds != null and srcDetailIds.size() &gt; 0">
+            and src_detail_id in
+            <foreach collection="srcDetailIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+        </if>
+    </select>
+
     <delete id="deleteByParenRefundGoodsId">
         delete from gz_refund_goods_entry_ref where refund_goods_entry_id in (
             select t.id from (

@@ -35,6 +35,7 @@ import com.spd.gz.service.IGzRefundGoodsService;
 import com.spd.hc.service.IHcBarcodeLifecycleService;
 import com.spd.gz.service.GzStockValidationService;
 import com.spd.gz.service.GzLineRefWriteService;
+import com.spd.gz.service.GzTkRefStatusService;
 import com.spd.foundation.domain.FdMaterial;
 import com.spd.foundation.domain.FdSupplier;
 import com.spd.foundation.mapper.FdMaterialMapper;
@@ -72,6 +73,9 @@ public class GzRefundGoodsServiceImpl implements IGzRefundGoodsService
     private GzLineRefWriteService gzLineRefWriteService;
 
     @Autowired
+    private GzTkRefStatusService gzTkRefStatusService;
+
+    @Autowired
     private GzBillEntryChangeLogMapper gzBillEntryChangeLogMapper;
 
     @Autowired
@@ -91,6 +95,7 @@ public class GzRefundGoodsServiceImpl implements IGzRefundGoodsService
             return null;
         }
         enrichRefundDetailDisplay(gzRefundGoods);
+        gzLineRefWriteService.hydrateRefundGoodsEntryRefs(gzRefundGoods);
         return gzRefundGoods;
     }
 
@@ -117,6 +122,7 @@ public class GzRefundGoodsServiceImpl implements IGzRefundGoodsService
             return null;
         }
         enrichRefundDetailDisplay(gzRefundGoods);
+        gzLineRefWriteService.hydrateRefundStockEntryRefs(gzRefundGoods);
         return gzRefundGoods;
     }
 
@@ -244,6 +250,7 @@ public class GzRefundGoodsServiceImpl implements IGzRefundGoodsService
         int filteredCount = insertGzRefundGoodsEntry(gzRefundGoods, true);
         gzRefundGoods.setDedupFilteredCount(filteredCount);
         gzLineRefWriteService.persistRefundGoodsRefs(gzRefundGoods, gzRefundGoods.getGzRefundGoodsEntryList(), true);
+        gzTkRefStatusService.recalculateFromRefundStockEntries(gzRefundGoods.getGzRefundGoodsEntryList());
         return rows;
     }
 
@@ -306,11 +313,56 @@ public class GzRefundGoodsServiceImpl implements IGzRefundGoodsService
         gzRefundGoods.setUpdateTime(DateUtils.getNowDate());
         MasterDetailValidateUtil.assertEntryListNotEmpty(gzRefundGoods.getGzRefundGoodsEntryList(), "高值退库");
         gzStockValidationService.assertRefundTk(gzRefundGoods, gzRefundGoods.getGzRefundGoodsEntryList());
+        Set<Long> shipmentIds = new HashSet<>();
+        if (gzRefundGoods.getId() != null)
+        {
+            GzRefundGoods persisted = gzRefundGoodsMapper.selectGzRefundStockById(gzRefundGoods.getId());
+            List<GzRefundGoodsEntry> oldEntries = persisted != null ? persisted.getGzRefundGoodsEntryList() : null;
+            if (oldEntries == null)
+            {
+                oldEntries = gzRefundGoodsMapper.selectActiveRefundStockEntriesByParenId(gzRefundGoods.getId());
+                if (persisted == null)
+                {
+                    persisted = new GzRefundGoods();
+                    persisted.setId(gzRefundGoods.getId());
+                }
+                persisted.setGzRefundGoodsEntryList(oldEntries);
+            }
+            gzLineRefWriteService.hydrateRefundStockEntryRefs(persisted);
+            shipmentIds.addAll(collectRefShipmentIds(persisted.getGzRefundGoodsEntryList()));
+        }
         gzLineRefWriteService.deleteRefundGoodsRefs(gzRefundGoods.getId());
         int filteredCount = syncGzRefundGoodsEntry(gzRefundGoods, true);
         gzRefundGoods.setDedupFilteredCount(filteredCount);
         gzLineRefWriteService.persistRefundGoodsRefs(gzRefundGoods, gzRefundGoods.getGzRefundGoodsEntryList(), true);
+        shipmentIds.addAll(collectRefShipmentIds(gzRefundGoods.getGzRefundGoodsEntryList()));
+        gzTkRefStatusService.recalculateBatch(shipmentIds);
         return gzRefundGoodsMapper.updateGzRefundStock(gzRefundGoods);
+    }
+
+    private Set<Long> collectRefShipmentIds(List<GzRefundGoodsEntry> entries)
+    {
+        Set<Long> ids = new HashSet<>();
+        if (entries == null)
+        {
+            return ids;
+        }
+        for (GzRefundGoodsEntry e : entries)
+        {
+            if (e == null || StringUtils.isEmpty(e.getRefSrcShipmentId()))
+            {
+                continue;
+            }
+            try
+            {
+                ids.add(Long.parseLong(e.getRefSrcShipmentId().trim()));
+            }
+            catch (NumberFormatException ignored)
+            {
+                // ignore
+            }
+        }
+        return ids;
     }
 
     /**
@@ -342,9 +394,17 @@ public class GzRefundGoodsServiceImpl implements IGzRefundGoodsService
             throw new ServiceException(String.format("高值退库业务：%s，不存在!", id));
         }
         String deleteBy = SecurityUtils.getUserIdStr();
+        if (gzRefundGoods.getGzRefundGoodsEntryList() == null)
+        {
+            gzRefundGoods.setGzRefundGoodsEntryList(gzRefundGoodsMapper.selectActiveRefundStockEntriesByParenId(id));
+        }
+        gzLineRefWriteService.hydrateRefundStockEntryRefs(gzRefundGoods);
+        java.util.List<GzRefundGoodsEntry> oldEntries = gzRefundGoods.getGzRefundGoodsEntryList();
         gzLineRefWriteService.deleteRefundGoodsRefs(id);
         gzRefundGoodsMapper.deleteGzRefundStockEntryByParenId(id, deleteBy);
-        return gzRefundGoodsMapper.deleteGzRefundStockById(id, deleteBy);
+        int rows = gzRefundGoodsMapper.deleteGzRefundStockById(id, deleteBy);
+        gzTkRefStatusService.recalculateFromRefundStockEntries(oldEntries);
+        return rows;
     }
 
     @Override

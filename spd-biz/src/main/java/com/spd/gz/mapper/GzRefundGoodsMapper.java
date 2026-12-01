@@ -142,4 +142,10 @@ public interface GzRefundGoodsMapper
 
     /** 查询高值退库主单 */
     GzRefundGoods selectGzRefundStockById(Long id);
+
+    long countRefundStockEntryLines(@Param("refundStockId") Long refundStockId);
+
+    long countShipOccupiedRefundStockEntryLines(@Param("refundStockId") Long refundStockId);
+
+    int updateShipRefStatus(@Param("id") Long id, @Param("shipRefStatus") Integer shipRefStatus);
 }
