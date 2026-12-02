@@ -287,6 +287,13 @@ public class StkInventoryController extends BaseController
                 Object materialIsUseObj = map.get("materialIsUse");
                 inventoryVo.setMaterialIsUse(materialIsUseObj == null ? "" : materialIsUseObj.toString());
 
+                Object isBillingObj = map.get("isBilling");
+                inventoryVo.setIsBilling(isBillingObj == null ? "" : isBillingObj.toString());
+                Object registerNoObj = map.get("registerNo");
+                inventoryVo.setRegisterNo(registerNoObj == null ? "" : registerNoObj.toString());
+                Object periodDateObj = map.get("periodDate");
+                inventoryVo.setPeriodDate(toUtilDate(periodDateObj));
+
                 Object hisChargeItemCodeObj = map.get("hisChargeItemCode");
                 inventoryVo.setHisChargeItemCode(hisChargeItemCodeObj == null ? "" : hisChargeItemCodeObj.toString());
                 Object hisChargeItemNameObj = map.get("hisChargeItemName");
@@ -537,5 +544,41 @@ public class StkInventoryController extends BaseController
         String dir = "desc".equalsIgnoreCase(pageDomain.getIsAsc()) ? "desc" : "asc";
         query.getParams().put("deptApplyOrderCol", orderCol);
         query.getParams().put("deptApplyOrderDir", dir);
+    }
+
+    /** MySQL 8 驱动对 datetime 常返回 LocalDateTime，不能只认 java.util.Date */
+    private static java.util.Date toUtilDate(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof java.util.Date) {
+            return (java.util.Date) value;
+        }
+        if (value instanceof java.time.LocalDateTime) {
+            java.time.LocalDateTime ldt = (java.time.LocalDateTime) value;
+            return java.util.Date.from(ldt.atZone(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof java.time.LocalDate) {
+            java.time.LocalDate ld = (java.time.LocalDate) value;
+            return java.util.Date.from(ld.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        }
+        if (value instanceof java.time.Instant) {
+            return java.util.Date.from((java.time.Instant) value);
+        }
+        try {
+            String s = value.toString().trim();
+            if (s.isEmpty()) {
+                return null;
+            }
+            // 2099-12-12 / 2099-12-12T00:00 / 2099-12-12 00:00:00
+            if (s.length() >= 10 && s.charAt(4) == '-' && s.charAt(7) == '-') {
+                String day = s.substring(0, 10);
+                java.time.LocalDate ld = java.time.LocalDate.parse(day);
+                return java.util.Date.from(ld.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+            }
+        } catch (Exception ignore) {
+            // 解析失败时留空
+        }
+        return null;
     }
 }

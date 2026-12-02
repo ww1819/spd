@@ -4,6 +4,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 
 import java.math.BigDecimal;
+import java.util.Date;
 
 /**
  * 库存明细汇总列表
@@ -48,6 +49,15 @@ public class StkInventorySummaryVo {
 
     /** 产品档案启停用（fd_material.is_use：1=启用，2=停用） */
     private String materialIsUse;
+
+    /** 是否计费（fd_material.is_billing：1=是） */
+    private String isBilling;
+
+    /** 注册证号（产品档案） */
+    private String registerNo;
+
+    /** 注册证有效期（产品档案） */
+    private Date periodDate;
 
     /** HIS收费项目编码 */
     private String hisChargeItemCode;
@@ -162,6 +172,30 @@ public class StkInventorySummaryVo {
 
     public void setMaterialIsUse(String materialIsUse) {
         this.materialIsUse = materialIsUse;
+    }
+
+    public String getIsBilling() {
+        return isBilling;
+    }
+
+    public void setIsBilling(String isBilling) {
+        this.isBilling = isBilling;
+    }
+
+    public String getRegisterNo() {
+        return registerNo;
+    }
+
+    public void setRegisterNo(String registerNo) {
+        this.registerNo = registerNo;
+    }
+
+    public Date getPeriodDate() {
+        return periodDate;
+    }
+
+    public void setPeriodDate(Date periodDate) {
+        this.periodDate = periodDate;
     }
 
     public String getHisChargeItemCode() {
