@@ -19,8 +19,14 @@ public class PurchaseContract extends BaseEntity {
     @Excel(name = "单号")
     private String billNo;
 
+    /** 合同类型：renew续签 / new新签 */
+    private String contractType;
+
     @Excel(name = "合同编号")
     private String contractNo;
+
+    @Excel(name = "合同名称")
+    private String contractName;
 
     @Excel(name = "合同金额")
     private BigDecimal contractAmt;
@@ -41,6 +47,18 @@ public class PurchaseContract extends BaseEntity {
     @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
     @Excel(name = "合同结束日期", width = 30, dateFormat = "yyyy-MM-dd")
     private Date contractEndDate;
+
+    /** 中标号 */
+    private String bidNo;
+
+    private String contactName;
+
+    private String contactPhone;
+
+    private String companyAddress;
+
+    /** 社会统一代码 */
+    private String socialCreditCode;
 
     /** 0未提交 1未审核 2已审核 */
     private String billStatus;
@@ -95,6 +113,22 @@ public class PurchaseContract extends BaseEntity {
         this.contractNo = contractNo;
     }
 
+    public String getContractType() {
+        return contractType;
+    }
+
+    public void setContractType(String contractType) {
+        this.contractType = contractType;
+    }
+
+    public String getContractName() {
+        return contractName;
+    }
+
+    public void setContractName(String contractName) {
+        this.contractName = contractName;
+    }
+
     public BigDecimal getContractAmt() {
         return contractAmt;
     }
@@ -141,6 +175,46 @@ public class PurchaseContract extends BaseEntity {
 
     public void setContractEndDate(Date contractEndDate) {
         this.contractEndDate = contractEndDate;
+    }
+
+    public String getBidNo() {
+        return bidNo;
+    }
+
+    public void setBidNo(String bidNo) {
+        this.bidNo = bidNo;
+    }
+
+    public String getContactName() {
+        return contactName;
+    }
+
+    public void setContactName(String contactName) {
+        this.contactName = contactName;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getCompanyAddress() {
+        return companyAddress;
+    }
+
+    public void setCompanyAddress(String companyAddress) {
+        this.companyAddress = companyAddress;
+    }
+
+    public String getSocialCreditCode() {
+        return socialCreditCode;
+    }
+
+    public void setSocialCreditCode(String socialCreditCode) {
+        this.socialCreditCode = socialCreditCode;
     }
 
     public String getBillStatus() {

@@ -6,13 +6,20 @@
     <resultMap type="com.spd.caigou.domain.PurchaseContract" id="PurchaseContractResult">
         <id     property="id" column="id"/>
         <result property="billNo" column="bill_no"/>
+        <result property="contractType" column="contract_type"/>
         <result property="contractNo" column="contract_no"/>
+        <result property="contractName" column="contract_name"/>
         <result property="contractAmt" column="contract_amt"/>
         <result property="supplierId" column="supplier_id"/>
         <result property="supplierName" column="supplier_name"/>
         <result property="billDate" column="bill_date"/>
         <result property="contractStartDate" column="contract_start_date"/>
         <result property="contractEndDate" column="contract_end_date"/>
+        <result property="bidNo" column="bid_no"/>
+        <result property="contactName" column="contact_name"/>
+        <result property="contactPhone" column="contact_phone"/>
+        <result property="companyAddress" column="company_address"/>
+        <result property="socialCreditCode" column="social_credit_code"/>
         <result property="billStatus" column="bill_status"/>
         <result property="auditBy" column="audit_by"/>
         <result property="auditByName" column="audit_by_name"/>
@@ -55,8 +62,10 @@
     </resultMap>
 
     <sql id="selectVo">
-        select a.id, a.bill_no, a.contract_no, a.contract_amt, a.supplier_id, s.name as supplier_name,
-               a.bill_date, a.contract_start_date, a.contract_end_date, a.bill_status,
+        select a.id, a.bill_no, a.contract_type, a.contract_no, a.contract_name, a.contract_amt,
+               a.supplier_id, s.name as supplier_name,
+               a.bill_date, a.contract_start_date, a.contract_end_date, a.bid_no,
+               a.contact_name, a.contact_phone, a.company_address, a.social_credit_code, a.bill_status,
                a.audit_by, a.audit_date, a.remark, a.del_flag, a.tenant_id,
                a.create_by, a.create_time, a.update_by, a.update_time,
                coalesce(nullif(trim(a.create_by_name), ''), nullif(trim(cu.nick_name), ''), cu.user_name) as create_by_name,
@@ -138,13 +147,15 @@
             useGeneratedKeys="true" keyProperty="id">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
         insert into purchase_contract (
-            bill_no, contract_no, contract_amt, supplier_id, bill_date,
-            contract_start_date, contract_end_date, bill_status,
+            bill_no, contract_type, contract_no, contract_name, contract_amt, supplier_id, bill_date,
+            contract_start_date, contract_end_date, bid_no, contact_name, contact_phone,
+            company_address, social_credit_code, bill_status,
             audit_by, audit_by_name, audit_date, remark, del_flag,
             tenant_id, create_by, create_by_name, create_time, update_by, update_by_name, update_time
         ) values (
-            #{billNo}, #{contractNo}, #{contractAmt}, #{supplierId}, #{billDate},
-            #{contractStartDate}, #{contractEndDate}, #{billStatus},
+            #{billNo}, #{contractType}, #{contractNo}, #{contractName}, #{contractAmt}, #{supplierId}, #{billDate},
+            #{contractStartDate}, #{contractEndDate}, #{bidNo}, #{contactName}, #{contactPhone},
+            #{companyAddress}, #{socialCreditCode}, #{billStatus},
             #{auditBy}, #{auditByName}, #{auditDate}, #{remark}, #{delFlag},
             #{scopedTenantId}, #{createBy}, #{createByName}, #{createTime},
             #{updateBy}, #{updateByName}, #{updateTime}
@@ -155,12 +166,19 @@
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
         update purchase_contract
         <set>
+            <if test="contractType != null">contract_type = #{contractType},</if>
             <if test="contractNo != null">contract_no = #{contractNo},</if>
+            <if test="contractName != null">contract_name = #{contractName},</if>
             <if test="contractAmt != null">contract_amt = #{contractAmt},</if>
             <if test="supplierId != null">supplier_id = #{supplierId},</if>
             <if test="billDate != null">bill_date = #{billDate},</if>
             <if test="contractStartDate != null">contract_start_date = #{contractStartDate},</if>
             <if test="contractEndDate != null">contract_end_date = #{contractEndDate},</if>
+            <if test="bidNo != null">bid_no = #{bidNo},</if>
+            <if test="contactName != null">contact_name = #{contactName},</if>
+            <if test="contactPhone != null">contact_phone = #{contactPhone},</if>
+            <if test="companyAddress != null">company_address = #{companyAddress},</if>
+            <if test="socialCreditCode != null">social_credit_code = #{socialCreditCode},</if>
             <if test="billStatus != null">bill_status = #{billStatus},</if>
             <if test="remark != null">remark = #{remark},</if>
             <if test="updateBy != null">update_by = #{updateBy},</if>

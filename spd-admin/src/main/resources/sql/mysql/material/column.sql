@@ -6269,3 +6269,19 @@ CALL add_table_column('gz_refund_stock', 'ship_ref_status', 'int NOT NULL DEFAUL
 /
 CALL add_table_column('gz_order', 'th_ref_status', 'int NOT NULL DEFAULT 0', 'å¤‡è´§éªŒæ”¶è¢«é€€è´§å¼•ç”¨çŠ¶æ€ï¼š0æœªå¼•ç”¨ 1éƒ¨åˆ† 2å…¨éƒ¨', '0');
 /
+
+-- ========== SCHEMA-GAP 2026-12-02: purchase_contract À©Õ¹×Ö¶Î£¨ºÏÍ¬ÀàĞÍ/Ãû³Æ/ÖĞ±êºÅ/ÁªÏµĞÅÏ¢£© ==========
+CALL add_table_column('purchase_contract', 'contract_type', 'varchar(16) DEFAULT ''renew''', 'ºÏÍ¬ÀàĞÍ renewĞøÇ© newĞÂÇ©', 'renew');
+/
+CALL add_table_column('purchase_contract', 'contract_name', 'varchar(200)', 'ºÏÍ¬Ãû³Æ', NULL);
+/
+CALL add_table_column('purchase_contract', 'bid_no', 'varchar(64)', 'ÖĞ±êºÅ', NULL);
+/
+CALL add_table_column('purchase_contract', 'contact_name', 'varchar(64)', 'ÁªÏµÈË', NULL);
+/
+CALL add_table_column('purchase_contract', 'contact_phone', 'varchar(32)', 'ÁªÏµµç»°', NULL);
+/
+CALL add_table_column('purchase_contract', 'company_address', 'varchar(200)', '¹«Ë¾µØÖ·', NULL);
+/
+CALL add_table_column('purchase_contract', 'social_credit_code', 'varchar(64)', 'Éç»áÍ³Ò»´úÂë', NULL);
+/
