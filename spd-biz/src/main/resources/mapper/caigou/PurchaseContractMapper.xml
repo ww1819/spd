@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.spd.caigou.mapper.PurchaseContractMapper">
+
+    <resultMap type="com.spd.caigou.domain.PurchaseContract" id="PurchaseContractResult">
+        <id     property="id" column="id"/>
+        <result property="billNo" column="bill_no"/>
+        <result property="contractNo" column="contract_no"/>
+        <result property="contractAmt" column="contract_amt"/>
+        <result property="supplierId" column="supplier_id"/>
+        <result property="supplierName" column="supplier_name"/>
+        <result property="billDate" column="bill_date"/>
+        <result property="contractStartDate" column="contract_start_date"/>
+        <result property="contractEndDate" column="contract_end_date"/>
+        <result property="billStatus" column="bill_status"/>
+        <result property="auditBy" column="audit_by"/>
+        <result property="auditByName" column="audit_by_name"/>
+        <result property="auditDate" column="audit_date"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="tenantId" column="tenant_id"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createByName" column="create_by_name"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateByName" column="update_by_name"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <resultMap type="com.spd.caigou.domain.PurchaseContractEntry" id="PurchaseContractEntryResult">
+        <id     property="id" column="id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="billNo" column="bill_no"/>
+        <result property="lineNo" column="line_no"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="speci" column="speci"/>
+        <result property="model" column="model"/>
+        <result property="unitName" column="unit_name"/>
+        <result property="unitPrice" column="unit_price"/>
+        <result property="manufacturer" column="manufacturer"/>
+        <result property="regNo" column="reg_no"/>
+        <result property="regValidDate" column="reg_valid_date"/>
+        <result property="remark" column="remark"/>
+        <result property="delFlag" column="del_flag"/>
+        <result property="tenantId" column="tenant_id"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createByName" column="create_by_name"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/>
+        <result property="updateByName" column="update_by_name"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="selectVo">
+        select a.id, a.bill_no, a.contract_no, a.contract_amt, a.supplier_id, s.name as supplier_name,
+               a.bill_date, a.contract_start_date, a.contract_end_date, a.bill_status,
+               a.audit_by, a.audit_date, a.remark, a.del_flag, a.tenant_id,
+               a.create_by, a.create_time, a.update_by, a.update_time,
+               coalesce(nullif(trim(a.create_by_name), ''), nullif(trim(cu.nick_name), ''), cu.user_name) as create_by_name,
+               coalesce(nullif(trim(a.audit_by_name), ''), nullif(trim(au.nick_name), ''), au.user_name) as audit_by_name,
+               coalesce(nullif(trim(a.update_by_name), ''), nullif(trim(uu.nick_name), ''), uu.user_name) as update_by_name
+        from purchase_contract a
+        left join fd_supplier s on a.supplier_id = s.id
+        left join sys_user cu on cu.user_id = (
+            case when a.create_by regexp '^[0-9]+$' then cast(a.create_by as unsigned) else null end
+        )
+        left join sys_user au on au.user_id = (
+            case when a.audit_by regexp '^[0-9]+$' then cast(a.audit_by as unsigned) else null end
+        )
+        left join sys_user uu on uu.user_id = (
+            case when a.update_by regexp '^[0-9]+$' then cast(a.update_by as unsigned) else null end
+        )
+    </sql>
+
+    <select id="selectPurchaseContractList" parameterType="com.spd.caigou.domain.PurchaseContract"
+            resultMap="PurchaseContractResult">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        <include refid="selectVo"/>
+        <where>
+            (a.del_flag = '0' or a.del_flag is null)
+            and a.tenant_id = #{scopedTenantId}
+            <if test="billNo != null and billNo != ''">
+                and a.bill_no like concat('%', #{billNo}, '%')
+            </if>
+            <if test="supplierId != null">
+                and a.supplier_id = #{supplierId}
+            </if>
+            <if test="billStatus != null and billStatus != ''">
+                and a.bill_status = #{billStatus}
+            </if>
+            <if test="beginDate != null and beginDate != ''">
+                <choose>
+                    <when test="dateQueryType != null and dateQueryType == 'audit'">
+                        and a.audit_date is not null
+                        and date_format(a.audit_date, '%Y%m%d') &gt;= date_format(#{beginDate}, '%Y%m%d')
+                    </when>
+                    <otherwise>
+                        and a.bill_date is not null
+                        and date_format(a.bill_date, '%Y%m%d') &gt;= date_format(#{beginDate}, '%Y%m%d')
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="endDate != null and endDate != ''">
+                <choose>
+                    <when test="dateQueryType != null and dateQueryType == 'audit'">
+                        and a.audit_date is not null
+                        and date_format(a.audit_date, '%Y%m%d') &lt;= date_format(#{endDate}, '%Y%m%d')
+                    </when>
+                    <otherwise>
+                        and a.bill_date is not null
+                        and date_format(a.bill_date, '%Y%m%d') &lt;= date_format(#{endDate}, '%Y%m%d')
+                    </otherwise>
+                </choose>
+            </if>
+        </where>
+        order by a.create_time desc, a.id desc
+    </select>
+
+    <select id="selectPurchaseContractById" parameterType="Long" resultMap="PurchaseContractResult">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        <include refid="selectVo"/>
+        where a.id = #{id}
+          and (a.del_flag = '0' or a.del_flag is null)
+          and a.tenant_id = #{scopedTenantId}
+    </select>
+
+    <select id="selectMaxBillNo" parameterType="String" resultType="String">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        select max(bill_no) from purchase_contract
+        where bill_no like concat('HT-', #{date}, '%')
+          and tenant_id = #{scopedTenantId}
+    </select>
+
+    <insert id="insertPurchaseContract" parameterType="com.spd.caigou.domain.PurchaseContract"
+            useGeneratedKeys="true" keyProperty="id">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        insert into purchase_contract (
+            bill_no, contract_no, contract_amt, supplier_id, bill_date,
+            contract_start_date, contract_end_date, bill_status,
+            audit_by, audit_by_name, audit_date, remark, del_flag,
+            tenant_id, create_by, create_by_name, create_time, update_by, update_by_name, update_time
+        ) values (
+            #{billNo}, #{contractNo}, #{contractAmt}, #{supplierId}, #{billDate},
+            #{contractStartDate}, #{contractEndDate}, #{billStatus},
+            #{auditBy}, #{auditByName}, #{auditDate}, #{remark}, #{delFlag},
+            #{scopedTenantId}, #{createBy}, #{createByName}, #{createTime},
+            #{updateBy}, #{updateByName}, #{updateTime}
+        )
+    </insert>
+
+    <update id="updatePurchaseContract" parameterType="com.spd.caigou.domain.PurchaseContract">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        update purchase_contract
+        <set>
+            <if test="contractNo != null">contract_no = #{contractNo},</if>
+            <if test="contractAmt != null">contract_amt = #{contractAmt},</if>
+            <if test="supplierId != null">supplier_id = #{supplierId},</if>
+            <if test="billDate != null">bill_date = #{billDate},</if>
+            <if test="contractStartDate != null">contract_start_date = #{contractStartDate},</if>
+            <if test="contractEndDate != null">contract_end_date = #{contractEndDate},</if>
+            <if test="billStatus != null">bill_status = #{billStatus},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateByName != null">update_by_name = #{updateByName},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </set>
+        where id = #{id}
+          and tenant_id = #{scopedTenantId}
+          and (del_flag = '0' or del_flag is null)
+    </update>
+
+    <update id="updateBillStatus" parameterType="com.spd.caigou.domain.PurchaseContract">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        update purchase_contract
+        <set>
+            <if test="billStatus != null">bill_status = #{billStatus},</if>
+            <if test="auditBy != null">audit_by = #{auditBy},</if>
+            <if test="auditByName != null">audit_by_name = #{auditByName},</if>
+            <if test="auditDate != null">audit_date = #{auditDate},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateByName != null">update_by_name = #{updateByName},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </set>
+        where id = #{id}
+          and tenant_id = #{scopedTenantId}
+          and (del_flag = '0' or del_flag is null)
+    </update>
+
+    <select id="selectEntryListByParentId" parameterType="Long" resultMap="PurchaseContractEntryResult">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        select id, parent_id, bill_no, line_no, material_id, material_code, material_name,
+               speci, model, unit_name, unit_price, manufacturer, reg_no, reg_valid_date,
+               remark, del_flag, tenant_id, create_by, create_by_name, create_time,
+               update_by, update_by_name, update_time
+        from purchase_contract_entry
+        where parent_id = #{parentId}
+          and tenant_id = #{scopedTenantId}
+          and (del_flag = '0' or del_flag is null)
+        order by line_no asc, id asc
+    </select>
+
+    <insert id="batchInsertEntry">
+        insert into purchase_contract_entry (
+            parent_id, bill_no, line_no, material_id, material_code, material_name,
+            speci, model, unit_name, unit_price, manufacturer, reg_no, reg_valid_date,
+            remark, del_flag, tenant_id, create_by, create_by_name, create_time
+        ) values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.parentId}, #{item.billNo}, #{item.lineNo}, #{item.materialId}, #{item.materialCode},
+             #{item.materialName}, #{item.speci}, #{item.model}, #{item.unitName}, #{item.unitPrice},
+             #{item.manufacturer}, #{item.regNo}, #{item.regValidDate}, #{item.remark}, #{item.delFlag},
+             #{item.tenantId}, #{item.createBy}, #{item.createByName}, #{item.createTime})
+        </foreach>
+    </insert>
+
+    <update id="deleteEntryByParentId">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        update purchase_contract_entry
+        set del_flag = '1', update_by = #{updateBy}, update_time = now()
+        where parent_id = #{parentId}
+          and tenant_id = #{scopedTenantId}
+          and (del_flag = '0' or del_flag is null)
+    </update>
+
+    <update id="deletePurchaseContractById">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        update purchase_contract
+        set del_flag = '1',
+            update_by = #{updateBy},
+            update_time = now(),
+            delete_by = #{updateBy},
+            delete_time = now()
+        where id = #{id}
+          and tenant_id = #{scopedTenantId}
+          and (del_flag = '0' or del_flag is null)
+    </update>
+</mapper>

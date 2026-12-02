@@ -1,0 +1,241 @@
+package com.spd.caigou.domain;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.spd.common.annotation.Excel;
+import com.spd.common.core.domain.BaseEntity;
+
+import java.math.BigDecimal;
+import java.util.Date;
+import java.util.List;
+
+/**
+ * 采购合同主表 purchase_contract
+ */
+public class PurchaseContract extends BaseEntity {
+    private static final long serialVersionUID = 1L;
+
+    private Long id;
+
+    @Excel(name = "单号")
+    private String billNo;
+
+    @Excel(name = "合同编号")
+    private String contractNo;
+
+    @Excel(name = "合同金额")
+    private BigDecimal contractAmt;
+
+    private Long supplierId;
+
+    private String supplierName;
+
+    /** 申请日期 */
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
+    @Excel(name = "申请日期", width = 30, dateFormat = "yyyy-MM-dd")
+    private Date billDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
+    @Excel(name = "合同开始日期", width = 30, dateFormat = "yyyy-MM-dd")
+    private Date contractStartDate;
+
+    @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
+    @Excel(name = "合同结束日期", width = 30, dateFormat = "yyyy-MM-dd")
+    private Date contractEndDate;
+
+    /** 0未提交 1未审核 2已审核 */
+    private String billStatus;
+
+    private String auditBy;
+
+    private String auditByName;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
+    private Date auditDate;
+
+    private String delFlag;
+
+    private String tenantId;
+
+    /** 申请人姓名 */
+    private String createByName;
+
+    private String updateByName;
+
+    /** 查询：bill / audit */
+    private String dateQueryType;
+
+    private String beginDate;
+
+    private String endDate;
+
+    /** 合同明细 */
+    private List<PurchaseContractEntry> entryList;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getBillNo() {
+        return billNo;
+    }
+
+    public void setBillNo(String billNo) {
+        this.billNo = billNo;
+    }
+
+    public String getContractNo() {
+        return contractNo;
+    }
+
+    public void setContractNo(String contractNo) {
+        this.contractNo = contractNo;
+    }
+
+    public BigDecimal getContractAmt() {
+        return contractAmt;
+    }
+
+    public void setContractAmt(BigDecimal contractAmt) {
+        this.contractAmt = contractAmt;
+    }
+
+    public Long getSupplierId() {
+        return supplierId;
+    }
+
+    public void setSupplierId(Long supplierId) {
+        this.supplierId = supplierId;
+    }
+
+    public String getSupplierName() {
+        return supplierName;
+    }
+
+    public void setSupplierName(String supplierName) {
+        this.supplierName = supplierName;
+    }
+
+    public Date getBillDate() {
+        return billDate;
+    }
+
+    public void setBillDate(Date billDate) {
+        this.billDate = billDate;
+    }
+
+    public Date getContractStartDate() {
+        return contractStartDate;
+    }
+
+    public void setContractStartDate(Date contractStartDate) {
+        this.contractStartDate = contractStartDate;
+    }
+
+    public Date getContractEndDate() {
+        return contractEndDate;
+    }
+
+    public void setContractEndDate(Date contractEndDate) {
+        this.contractEndDate = contractEndDate;
+    }
+
+    public String getBillStatus() {
+        return billStatus;
+    }
+
+    public void setBillStatus(String billStatus) {
+        this.billStatus = billStatus;
+    }
+
+    public String getAuditBy() {
+        return auditBy;
+    }
+
+    public void setAuditBy(String auditBy) {
+        this.auditBy = auditBy;
+    }
+
+    public String getAuditByName() {
+        return auditByName;
+    }
+
+    public void setAuditByName(String auditByName) {
+        this.auditByName = auditByName;
+    }
+
+    public Date getAuditDate() {
+        return auditDate;
+    }
+
+    public void setAuditDate(Date auditDate) {
+        this.auditDate = auditDate;
+    }
+
+    public String getDelFlag() {
+        return delFlag;
+    }
+
+    public void setDelFlag(String delFlag) {
+        this.delFlag = delFlag;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+    }
+
+    public String getCreateByName() {
+        return createByName;
+    }
+
+    public void setCreateByName(String createByName) {
+        this.createByName = createByName;
+    }
+
+    public String getUpdateByName() {
+        return updateByName;
+    }
+
+    public void setUpdateByName(String updateByName) {
+        this.updateByName = updateByName;
+    }
+
+    public String getDateQueryType() {
+        return dateQueryType;
+    }
+
+    public void setDateQueryType(String dateQueryType) {
+        this.dateQueryType = dateQueryType;
+    }
+
+    public String getBeginDate() {
+        return beginDate;
+    }
+
+    public void setBeginDate(String beginDate) {
+        this.beginDate = beginDate;
+    }
+
+    public String getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(String endDate) {
+        this.endDate = endDate;
+    }
+
+    public List<PurchaseContractEntry> getEntryList() {
+        return entryList;
+    }
+
+    public void setEntryList(List<PurchaseContractEntry> entryList) {
+        this.entryList = entryList;
+    }
+}

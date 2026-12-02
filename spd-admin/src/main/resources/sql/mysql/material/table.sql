@@ -5030,3 +5030,71 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 ROW_FORMAT=DYNAMIC COMMENT='用户信息表';
 /
 
+
+-- ========== SCHEMA-GAP 2026-12-02: purchase contract ==========
+CREATE TABLE IF NOT EXISTS `purchase_contract` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'pk',
+  `bill_no` varchar(64) NOT NULL COMMENT 'bill no HT-yyyyMMdd#####',
+  `contract_no` varchar(64) DEFAULT NULL COMMENT 'contract no',
+  `contract_amt` decimal(18,2) DEFAULT NULL COMMENT 'contract amount',
+  `supplier_id` bigint(20) DEFAULT NULL COMMENT 'supplier id',
+  `bill_date` date DEFAULT NULL COMMENT 'apply date',
+  `contract_start_date` date DEFAULT NULL COMMENT 'contract start',
+  `contract_end_date` date DEFAULT NULL COMMENT 'contract end',
+  `bill_status` char(1) DEFAULT '0' COMMENT '0 draft 1 submitted 2 audited',
+  `audit_by` varchar(64) DEFAULT NULL COMMENT 'auditor',
+  `audit_by_name` varchar(64) DEFAULT NULL COMMENT 'auditor name',
+  `audit_date` datetime DEFAULT NULL COMMENT 'audit time',
+  `remark` varchar(500) DEFAULT NULL COMMENT 'remark',
+  `del_flag` char(1) DEFAULT '0' COMMENT '0 normal 1 deleted',
+  `tenant_id` varchar(36) DEFAULT NULL COMMENT 'tenant',
+  `create_by` varchar(64) DEFAULT NULL COMMENT 'create by',
+  `create_by_name` varchar(64) DEFAULT NULL COMMENT 'applicant name',
+  `create_time` datetime DEFAULT NULL COMMENT 'create time',
+  `update_by` varchar(64) DEFAULT NULL COMMENT 'update by',
+  `update_by_name` varchar(64) DEFAULT NULL COMMENT 'updater name',
+  `update_time` datetime DEFAULT NULL COMMENT 'update time',
+  `delete_by` varchar(64) DEFAULT NULL COMMENT 'deleter',
+  `delete_by_name` varchar(64) DEFAULT NULL COMMENT 'deleter name',
+  `delete_time` datetime DEFAULT NULL COMMENT 'delete time',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_purchase_contract_tenant_bill_no` (`tenant_id`, `bill_no`),
+  KEY `idx_purchase_contract_bill_date` (`bill_date`),
+  KEY `idx_purchase_contract_supplier` (`supplier_id`),
+  KEY `idx_purchase_contract_status` (`bill_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='purchase contract bill';
+/
+
+-- ========== SCHEMA-GAP 2026-12-02: purchase contract entry ==========
+CREATE TABLE IF NOT EXISTS `purchase_contract_entry` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'pk',
+  `parent_id` bigint(20) NOT NULL COMMENT 'parent id',
+  `bill_no` varchar(64) DEFAULT NULL COMMENT 'bill no',
+  `line_no` int DEFAULT NULL COMMENT 'line no',
+  `material_id` bigint(20) NOT NULL COMMENT 'material id',
+  `material_code` varchar(64) DEFAULT NULL COMMENT 'material code',
+  `material_name` varchar(200) DEFAULT NULL COMMENT 'material name',
+  `speci` varchar(200) DEFAULT NULL COMMENT 'spec',
+  `model` varchar(200) DEFAULT NULL COMMENT 'model',
+  `unit_name` varchar(64) DEFAULT NULL COMMENT 'unit',
+  `unit_price` decimal(18,6) DEFAULT NULL COMMENT 'unit price',
+  `manufacturer` varchar(200) DEFAULT NULL COMMENT 'manufacturer',
+  `reg_no` varchar(100) DEFAULT NULL COMMENT 'reg no',
+  `reg_valid_date` varchar(64) DEFAULT NULL COMMENT 'reg valid date',
+  `remark` varchar(500) DEFAULT NULL COMMENT 'remark',
+  `del_flag` char(1) DEFAULT '0' COMMENT 'del flag',
+  `tenant_id` varchar(36) DEFAULT NULL COMMENT 'tenant',
+  `create_by` varchar(64) DEFAULT NULL COMMENT 'create by',
+  `create_by_name` varchar(64) DEFAULT NULL COMMENT 'creator name',
+  `create_time` datetime DEFAULT NULL COMMENT 'create time',
+  `update_by` varchar(64) DEFAULT NULL COMMENT 'update by',
+  `update_by_name` varchar(64) DEFAULT NULL COMMENT 'updater name',
+  `update_time` datetime DEFAULT NULL COMMENT 'update time',
+  `delete_by` varchar(64) DEFAULT NULL COMMENT 'deleter',
+  `delete_by_name` varchar(64) DEFAULT NULL COMMENT 'deleter name',
+  `delete_time` datetime DEFAULT NULL COMMENT 'delete time',
+  PRIMARY KEY (`id`),
+  KEY `idx_purchase_contract_entry_parent` (`parent_id`),
+  KEY `idx_purchase_contract_entry_material` (`material_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='purchase contract entry';
+/
