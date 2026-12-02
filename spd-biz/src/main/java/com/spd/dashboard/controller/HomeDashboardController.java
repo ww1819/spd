@@ -525,6 +525,48 @@ public class HomeDashboardController extends BaseController
     }
 
     /**
+     * 库存结构占比（兼容旧路径）：当月已审核出退库（201/401）按耗材库房分类汇总金额（退库冲减）。
+     * 首页饼图已改走 {@link #inventoryWarehouseCategoryProportion()}。
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/outboundWarehouseCategoryProportion")
+    public AjaxResult outboundWarehouseCategoryProportion()
+    {
+        List<Map<String, Object>> list = stkIoBillService.selectBiScreenOutboundWarehouseCategoryMonth(null);
+        return success(list);
+    }
+
+    /**
+     * 库存结构占比：当前库存（qty>0）按耗材库房分类汇总金额，含高值/低值/检验试剂等全部有库存的分类。
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/inventoryWarehouseCategoryProportion")
+    public AjaxResult inventoryWarehouseCategoryProportion()
+    {
+        StkInventory q = new StkInventory();
+        q.setDistributionGroupBy("warehouseCategory");
+        List<Map<String, Object>> dist = stkInventoryService.selectStkInventoryDistribution(q);
+        List<Map<String, Object>> list = new ArrayList<Map<String, Object>>();
+        if (dist != null)
+        {
+            for (Map<String, Object> row : dist)
+            {
+                if (row == null)
+                {
+                    continue;
+                }
+                Map<String, Object> item = new HashMap<String, Object>(4);
+                Object name = firstMapVal(row, "groupName", "groupname");
+                item.put("warehouseCategoryName", name != null ? String.valueOf(name) : "未分类");
+                Object amt = firstMapVal(row, "amt", "AMT");
+                item.put("totalAmt", amt != null ? amt : BigDecimal.ZERO);
+                list.add(item);
+            }
+        }
+        return success(list);
+    }
+
+    /**
      * 入库统计占比：当月已审核入退货（101/301）按耗材财务分类汇总金额（退货冲减）。
      */
     @PreAuthorize("isAuthenticated()")
@@ -765,5 +807,39 @@ public class HomeDashboardController extends BaseController
     private List<FdWarehouse> scopedWarehouses()
     {
         return tenantScopeHelper.selectScopedWarehousesForHomeDashboard();
+    }
+
+    private static Object firstMapVal(Map<String, Object> row, String... keys)
+    {
+        if (row == null || keys == null)
+        {
+            return null;
+        }
+        for (String key : keys)
+        {
+            if (key == null)
+            {
+                continue;
+            }
+            if (row.containsKey(key) && row.get(key) != null && !"".equals(String.valueOf(row.get(key))))
+            {
+                return row.get(key);
+            }
+        }
+        for (Map.Entry<String, Object> e : row.entrySet())
+        {
+            if (e.getKey() == null || e.getValue() == null)
+            {
+                continue;
+            }
+            for (String key : keys)
+            {
+                if (key != null && key.equalsIgnoreCase(e.getKey()) && !"".equals(String.valueOf(e.getValue())))
+                {
+                    return e.getValue();
+                }
+            }
+        }
+        return null;
     }
 }

@@ -2821,6 +2821,11 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     }
 
     @Override
+    public List<Map<String, Object>> selectBiScreenOutboundWarehouseCategoryMonth(String yearMonth) {
+        return stkIoBillMapper.selectBiScreenOutboundWarehouseCategoryMonth(resolveBiScreenYearMonth(yearMonth));
+    }
+
+    @Override
     public Map<String, Object> selectBiScreenTodayInboundOutboundBillCount(String yearMonth) {
         String ym = resolveBiScreenYearMonth(yearMonth);
         String currentYm = new java.text.SimpleDateFormat("yyyy-MM").format(new java.util.Date());

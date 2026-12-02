@@ -482,6 +482,9 @@ public interface StkIoBillMapper
     /** 首页/大屏：指定月出退库按财务分类汇总出库金额（降序） */
     List<Map<String, Object>> selectBiScreenOutboundFinanceCategoryMonth(@Param("yearMonth") String yearMonth);
 
+    /** 首页：指定月出退库按库房分类汇总出库金额（降序） */
+    List<Map<String, Object>> selectBiScreenOutboundWarehouseCategoryMonth(@Param("yearMonth") String yearMonth);
+
     /**
      * 数据可视化大屏：出库/入库单据笔数。
      * statDay 有值时按该日统计；否则按 yearMonth 整月统计。

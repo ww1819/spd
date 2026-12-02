@@ -159,6 +159,9 @@ public interface IStkIoBillService
     /** 首页/大屏：指定月出退库按财务分类汇总出库金额（降序） */
     List<Map<String, Object>> selectBiScreenOutboundFinanceCategoryMonth(String yearMonth);
 
+    /** 首页：指定月出退库按库房分类汇总出库金额（降序） */
+    List<Map<String, Object>> selectBiScreenOutboundWarehouseCategoryMonth(String yearMonth);
+
     /** 大屏：出库/入库单据笔数（当月按今日，历史月按整月） */
     Map<String, Object> selectBiScreenTodayInboundOutboundBillCount(String yearMonth);
 
