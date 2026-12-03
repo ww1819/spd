@@ -103,8 +103,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updateBy != null and updateBy != ''">update_by = #{updateBy},</if>
             <if test="updateByName != null">update_by_name = #{updateByName},</if>
             <if test="remark != null">remark = #{remark},</if>
- 			update_time = sysdate()
+			update_time = sysdate()
         </set>
+        where config_id = #{configId}
+    </update>
+
+    <update id="updateConfigValueById">
+        update sys_config
+        set config_value = #{configValue},
+            update_by = #{updateBy},
+            update_time = sysdate()
         where config_id = #{configId}
     </update>
 	

@@ -177,6 +177,34 @@ public class SysConfigServiceImpl implements ISysConfigService
     }
 
     /**
+     * 按键名更新参数值（允许空串写入，避免通用 update 跳过空 config_value）
+     */
+    @Override
+    public int updateConfigByKey(String configKey, String configValue, String updateBy)
+    {
+        if (StringUtils.isEmpty(configKey))
+        {
+            return 0;
+        }
+        SysConfig existing = configMapper.checkConfigKeyUnique(configKey);
+        if (StringUtils.isNull(existing))
+        {
+            return 0;
+        }
+        String value = configValue != null ? configValue : "";
+        int row = configMapper.updateConfigValueById(existing.getConfigId(), value, updateBy);
+        if (row > 0)
+        {
+            try {
+                redisCache.setCacheObject(getCacheKey(configKey), value);
+            } catch (Exception e) {
+                // Redis不可用时，忽略缓存操作
+            }
+        }
+        return row;
+    }
+
+    /**
      * 批量删除参数信息
      * 
      * @param configIds 需要删除的参数ID

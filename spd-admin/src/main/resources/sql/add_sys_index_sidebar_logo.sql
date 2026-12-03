@@ -39,3 +39,37 @@ FROM DUAL
 WHERE NOT EXISTS (
   SELECT 1 FROM sys_config WHERE config_key = 'sys.index.sidebarLogo'
 );
+
+-- 自定义 Logo 图片 URL（相对路径，如 /profile/upload/...；空则回退 1/2 打包图）
+INSERT INTO sys_config (
+  config_name, config_key, config_value, config_type, create_by, create_time, remark
+)
+SELECT
+  '侧栏Logo自定义图片',
+  'sys.index.sidebarLogoUrl',
+  '',
+  'Y',
+  'admin',
+  sysdate(),
+  '自定义侧栏 Logo 图片相对路径（/profile/upload/...）。为空时回退 sys.index.sidebarLogo 的 1/2 打包图。可在参数设置或布局设置中上传。修改后刷新参数缓存并刷新页面。'
+FROM DUAL
+WHERE NOT EXISTS (
+  SELECT 1 FROM sys_config WHERE config_key = 'sys.index.sidebarLogoUrl'
+);
+
+-- 侧栏 Logo 是否显示图片（关时保留占位高度，避免布局上移）
+INSERT INTO sys_config (
+  config_name, config_key, config_value, config_type, create_by, create_time, remark
+)
+SELECT
+  '侧栏Logo是否显示',
+  'sys.index.sidebarLogoEnabled',
+  'false',
+  'Y',
+  'admin',
+  sysdate(),
+  'true/false。false 时隐藏 Logo 图片但保留侧栏顶部占位。可在参数设置或布局设置中开关。修改后刷新参数缓存并刷新页面。默认 false 便于演示；正式环境可改为 true。'
+FROM DUAL
+WHERE NOT EXISTS (
+  SELECT 1 FROM sys_config WHERE config_key = 'sys.index.sidebarLogoEnabled'
+);

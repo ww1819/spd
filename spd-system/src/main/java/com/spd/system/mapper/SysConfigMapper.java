@@ -1,6 +1,7 @@
 package com.spd.system.mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 import com.spd.system.domain.SysConfig;
 
 /**
@@ -57,6 +58,18 @@ public interface SysConfigMapper
      * @return 结果
      */
     public int updateConfig(SysConfig config);
+
+    /**
+     * 按 ID 强制写 config_value（允许空串，用于清空自定义 Logo 等）
+     *
+     * @param configId 参数 ID
+     * @param configValue 参数值（可为 ""）
+     * @param updateBy 更新人
+     * @return 结果
+     */
+    public int updateConfigValueById(@Param("configId") Long configId,
+                                     @Param("configValue") String configValue,
+                                     @Param("updateBy") String updateBy);
 
     /**
      * 删除参数配置

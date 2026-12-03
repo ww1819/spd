@@ -1,6 +1,10 @@
 package com.spd.web.controller.system;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,6 +22,7 @@ import com.spd.common.core.controller.BaseController;
 import com.spd.common.core.domain.AjaxResult;
 import com.spd.common.core.page.TableDataInfo;
 import com.spd.common.enums.BusinessType;
+import com.spd.common.utils.StringUtils;
 import com.spd.common.utils.poi.ExcelUtil;
 import com.spd.system.domain.SysConfig;
 import com.spd.system.service.ISysConfigService;
@@ -33,6 +38,13 @@ import com.spd.system.service.ISysConfigService;
 @RequestMapping("/system/config")
 public class SysConfigController extends BaseController
 {
+    /** 布局设置等按键更新允许的品牌/Logo 相关键 */
+    private static final Set<String> UPDATE_BY_KEY_WHITELIST = new HashSet<>(Arrays.asList(
+            "sys.index.sidebarLogo",
+            "sys.index.sidebarLogoUrl",
+            "sys.index.sidebarLogoEnabled"
+    ));
+
     @Autowired
     private ISysConfigService configService;
 
@@ -107,6 +119,50 @@ public class SysConfigController extends BaseController
         }
         config.setUpdateBy(getUserIdStr());
         return toAjax(configService.updateConfig(config));
+    }
+
+    /**
+     * 按键名更新白名单参数（侧栏 Logo 等；有 system:config:edit 即可，不强制平台用户）
+     */
+    @PreAuthorize("@ss.hasPermi('system:config:edit')")
+    @Log(title = "参数管理", businessType = BusinessType.UPDATE)
+    @PutMapping("/updateByKey")
+    public AjaxResult updateByKey(@RequestBody Map<String, String> body)
+    {
+        String configKey = body != null ? body.get("configKey") : null;
+        String configValue = body != null ? body.get("configValue") : null;
+        if (StringUtils.isEmpty(configKey))
+        {
+            return error("参数键名不能为空");
+        }
+        if (!UPDATE_BY_KEY_WHITELIST.contains(configKey))
+        {
+            return error("该参数不允许按键更新");
+        }
+        if ("sys.index.sidebarLogo".equals(configKey)
+                && !"1".equals(configValue) && !"2".equals(configValue))
+        {
+            return error("侧边栏Logo参数值只能为 1 或 2");
+        }
+        if ("sys.index.sidebarLogoEnabled".equals(configKey))
+        {
+            String v = configValue == null ? "" : configValue.trim().toLowerCase();
+            if (!"true".equals(v) && !"false".equals(v) && !"1".equals(v) && !"0".equals(v))
+            {
+                return error("侧栏Logo开关只能为 true/false");
+            }
+            configValue = ("true".equals(v) || "1".equals(v)) ? "true" : "false";
+        }
+        if ("sys.index.sidebarLogoUrl".equals(configKey) && configValue == null)
+        {
+            configValue = "";
+        }
+        int rows = configService.updateConfigByKey(configKey, configValue, getUserIdStr());
+        if (rows <= 0)
+        {
+            return error("参数不存在或更新失败，请先执行 Logo 参数种子脚本");
+        }
+        return success();
     }
 
     /**

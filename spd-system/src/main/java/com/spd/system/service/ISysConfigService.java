@@ -58,6 +58,16 @@ public interface ISysConfigService
     public int updateConfig(SysConfig config);
 
     /**
+     * 按键名更新参数值（白名单场景由 Controller 约束）
+     *
+     * @param configKey 参数键名
+     * @param configValue 参数键值
+     * @param updateBy 更新人（user_id 字符串）
+     * @return 结果行数；键不存在返回 0
+     */
+    public int updateConfigByKey(String configKey, String configValue, String updateBy);
+
+    /**
      * 批量删除参数信息
      * 
      * @param configIds 需要删除的参数ID
