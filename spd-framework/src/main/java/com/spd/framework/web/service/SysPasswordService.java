@@ -35,6 +35,10 @@ public class SysPasswordService
     @Value(value = "${user.password.lockTime}")
     private int lockTime;
 
+    /** 连续密码错误达到该次数后，须图形验证码（默认 3） */
+    @Value(value = "${user.password.captchaThreshold:3}")
+    private int captchaThreshold;
+
     /**
      * 登录账户密码错误次数缓存键名
      * 
@@ -44,6 +48,37 @@ public class SysPasswordService
     private String getCacheKey(String username)
     {
         return CacheConstants.PWD_ERR_CNT_KEY + username;
+    }
+
+    /**
+     * 当前密码错误累计次数（无记录返回 0）
+     */
+    public int getRetryCount(String username)
+    {
+        if (username == null || username.trim().isEmpty())
+        {
+            return 0;
+        }
+        Integer retryCount = redisCache.getCacheObject(getCacheKey(username.trim()));
+        return retryCount == null ? 0 : retryCount.intValue();
+    }
+
+    /**
+     * 是否已达「须图形验证码」阈值（含全局关闭时按失败次数触发）
+     */
+    public boolean isCaptchaRequired(String username)
+    {
+        return getRetryCount(username) >= captchaThreshold;
+    }
+
+    public int getCaptchaThreshold()
+    {
+        return captchaThreshold;
+    }
+
+    public int getMaxRetryCount()
+    {
+        return maxRetryCount;
     }
 
     public void validate(SysUser user)
@@ -69,10 +104,18 @@ public class SysPasswordService
         if (!matches(user, password))
         {
             retryCount = retryCount + 1;
+            redisCache.setCacheObject(getCacheKey(username), retryCount, lockTime, TimeUnit.MINUTES);
+            // 第 6 次错误当场锁定；第 3 次起须图形验证码
+            if (retryCount >= Integer.valueOf(maxRetryCount).intValue())
+            {
+                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL,
+                        MessageUtils.message("user.password.retry.limit.exceed", maxRetryCount, lockTime)));
+                throw new UserPasswordRetryLimitExceedException(maxRetryCount, lockTime);
+            }
             AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL,
                     MessageUtils.message("user.password.retry.limit.count", retryCount)));
-            redisCache.setCacheObject(getCacheKey(username), retryCount, lockTime, TimeUnit.MINUTES);
-            throw new UserPasswordNotMatchException();
+            boolean captchaRequired = retryCount >= captchaThreshold;
+            throw new UserPasswordNotMatchException(retryCount, captchaRequired);
         }
         else
         {

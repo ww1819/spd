@@ -46,12 +46,9 @@ public class CaptchaController
     public AjaxResult getCode(HttpServletResponse response) throws IOException
     {
         AjaxResult ajax = AjaxResult.success();
+        // captchaEnabled：参数「始终开启验证码」；即使为 false，仍生成图片供「错误次数达标后」使用
         boolean captchaEnabled = configService.selectCaptchaEnabled();
         ajax.put("captchaEnabled", captchaEnabled);
-        if (!captchaEnabled)
-        {
-            return ajax;
-        }
 
         // 保存验证码信息
         String uuid = IdUtils.simpleUUID();
@@ -69,7 +66,7 @@ public class CaptchaController
             code = capText.substring(capText.lastIndexOf("@") + 1);
             image = captchaProducerMath.createImage(capStr);
         }
-        else if ("char".equals(captchaType))
+        else
         {
             capStr = code = captchaProducer.createText();
             image = captchaProducer.createImage(capStr);
