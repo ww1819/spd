@@ -13,8 +13,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +32,7 @@ import org.springframework.stereotype.Component;
 import com.alibaba.druid.pool.DruidDataSource;
 
 /**
- * 启动时按顺序执行 material SQL 脚本。
+ * 启动时按顺序执行 material SQL 脚本；并支持运维手工触发补全（不停服）。
  * <p>
  * 默认 {@code upgrade-only=true}：比对 {@code spd.sql.init.schema-version} 与库内
  * {@code spd.sql.init.applied_version}，版本未变则跳过；变更时存量跑增量脚本、空库跑全量。
@@ -39,7 +42,6 @@ import com.alibaba.druid.pool.DruidDataSource;
  * @author spd
  */
 @Component
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "spd.sql.init", name = "enabled", havingValue = "true")
 @ConfigurationProperties(prefix = "spd.sql.init")
 public class SqlInitRunner implements ApplicationRunner
 {
@@ -64,7 +66,8 @@ public class SqlInitRunner implements ApplicationRunner
         "menu_dir_restructure.sql",
         "insert.sql",
         "focus18_data.sql",
-        "data_integrity.sql"
+        "data_integrity.sql",
+        "sql_init_manual_menu.sql"
     };
 
     private static final String[] DEFAULT_UPGRADE_SCRIPTS = {
@@ -74,11 +77,18 @@ public class SqlInitRunner implements ApplicationRunner
         "view.sql",
         "menu.sql",
         "menu_dir_restructure.sql",
-        "insert.sql"
+        "insert.sql",
+        "sql_init_manual_menu.sql"
     };
 
     /** 全 JVM 只执行一次（早跑成功后 ApplicationRunner 跳过） */
     private static final AtomicBoolean EXECUTED = new AtomicBoolean(false);
+
+    /** 手工补全单任务锁 */
+    private static final AtomicBoolean MANUAL_RUNNING = new AtomicBoolean(false);
+
+    /** 最近一次手工执行摘要（供 status 查询） */
+    private static final AtomicReference<Map<String, Object>> LAST_MANUAL_RESULT = new AtomicReference<>();
 
     private final DataSource masterDataSource;
     private final ResourceLoader resourceLoader;
@@ -115,6 +125,171 @@ public class SqlInitRunner implements ApplicationRunner
     public void setUpgradeScripts(String upgradeScripts) { this.upgradeScripts = upgradeScripts; }
     public String getFullScripts() { return fullScripts; }
     public void setFullScripts(String fullScripts) { this.fullScripts = fullScripts; }
+
+    /**
+     * 查询结构补全状态（供运维页展示）。
+     */
+    public Map<String, Object> manualStatus()
+    {
+        Map<String, Object> data = new LinkedHashMap<>(16);
+        data.put("enabled", enabled);
+        data.put("upgradeOnly", upgradeOnly);
+        data.put("schemaVersion", trim(schemaVersion));
+        data.put("upgradeScripts", upgradeScripts);
+        data.put("fullScripts", fullScripts);
+        data.put("running", MANUAL_RUNNING.get());
+        data.put("lastManualResult", LAST_MANUAL_RESULT.get());
+        String applied = "";
+        try (Connection conn = getRawConnection(masterDataSource, null, null, null))
+        {
+            applied = readAppliedVersion(conn);
+        }
+        catch (Exception e)
+        {
+            data.put("appliedReadError", e.getMessage());
+        }
+        data.put("appliedVersion", applied);
+        data.put("versionMatched", trim(schemaVersion).equals(applied));
+        return data;
+    }
+
+    /**
+     * 手工执行结构补全（忽略版本相等跳过；单任务锁）。
+     *
+     * @param forceFull true=全量脚本；false=增量（空库仍自动全量）
+     * @param operator 操作人（user_id 或登录名，写入 last_run）
+     */
+    public Map<String, Object> runManual(boolean forceFull, String operator)
+    {
+        Map<String, Object> result = new LinkedHashMap<>(20);
+        String start = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+        result.put("startTime", start);
+        result.put("operator", operator != null ? operator : "");
+        result.put("forceFull", forceFull);
+        result.put("schemaVersion", trim(schemaVersion));
+        if (!MANUAL_RUNNING.compareAndSet(false, true))
+        {
+            result.put("success", false);
+            result.put("busy", true);
+            result.put("message", "已有结构补全任务在执行，请稍后再试");
+            return result;
+        }
+        long t0 = System.currentTimeMillis();
+        List<String> completed = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+        List<String> skippedMissing = new ArrayList<>();
+        Connection probeConn = null;
+        try
+        {
+            probeConn = getRawConnection(masterDataSource, null, null, null);
+            String[] scripts;
+            if (forceFull)
+            {
+                scripts = splitScriptList(fullScripts, DEFAULT_FULL_SCRIPTS);
+                log.info("SqlInitRunner 手工全量补全 operator={}", operator);
+            }
+            else if (!coreTablesExist(probeConn))
+            {
+                scripts = splitScriptList(fullScripts, DEFAULT_FULL_SCRIPTS);
+                log.info("SqlInitRunner 手工补全：空库，改跑全量 operator={}", operator);
+                result.put("autoFullBecauseEmpty", true);
+            }
+            else
+            {
+                scripts = splitScriptList(upgradeScripts, DEFAULT_UPGRADE_SCRIPTS);
+                log.info("SqlInitRunner 手工增量补全 operator={}", operator);
+            }
+            result.put("scripts", Arrays.asList(scripts));
+            String loc = normalizeLocation(location);
+            boolean hasError = false;
+            for (String scriptName : scripts)
+            {
+                String path = loc + "material/" + scriptName;
+                Resource resource = resourceLoader.getResource(path);
+                if (!resource.exists())
+                {
+                    skippedMissing.add(scriptName);
+                    continue;
+                }
+                try
+                {
+                    String content = readResource(resource);
+                    List<String> statements = parseStatements(content);
+                    Exception err = executeStatements(masterDataSource, statements, scriptName, false,
+                            null, null, null);
+                    if (err != null)
+                    {
+                        hasError = true;
+                        failed.add(scriptName);
+                    }
+                    else
+                    {
+                        completed.add(scriptName);
+                    }
+                    log.info("手工结构补全脚本结束: {} err={}", scriptName, err != null);
+                }
+                catch (Exception e)
+                {
+                    hasError = true;
+                    failed.add(scriptName);
+                    log.error("手工结构补全脚本失败: {}", scriptName, e);
+                }
+            }
+            result.put("completed", completed);
+            result.put("failed", failed);
+            result.put("skippedMissing", skippedMissing);
+            result.put("success", !hasError);
+            if (!hasError && schemaVersion != null && !trim(schemaVersion).isEmpty())
+            {
+                try
+                {
+                    if (probeConn != null)
+                    {
+                        try { probeConn.close(); } catch (Exception ignored) { }
+                    }
+                    probeConn = getRawConnection(masterDataSource, null, null, null);
+                    recordAppliedVersion(probeConn, trim(schemaVersion), scripts);
+                    // 追加操作人到 last_run
+                    String last = "manual by " + (operator != null ? operator : "?") + " @ "
+                            + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+                    upsertConfig(probeConn, CONFIG_KEY_LAST_RUN, "SQL结构脚本-最近执行",
+                            trimTo(last + "; " + String.join(",", scripts), 500));
+                    result.put("appliedVersion", trim(schemaVersion));
+                }
+                catch (Exception e)
+                {
+                    log.warn("手工补全记录 applied_version 失败", e);
+                    result.put("versionRecordError", e.getMessage());
+                }
+            }
+            else if (hasError)
+            {
+                result.put("message", "执行有错误，未更新 applied_version");
+            }
+            else
+            {
+                result.put("message", "执行完成");
+            }
+        }
+        catch (Exception e)
+        {
+            log.error("手工结构补全失败", e);
+            result.put("success", false);
+            result.put("message", e.getMessage());
+        }
+        finally
+        {
+            if (probeConn != null)
+            {
+                try { probeConn.close(); } catch (Exception ignored) { }
+            }
+            result.put("endTime", new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
+            result.put("costMs", System.currentTimeMillis() - t0);
+            LAST_MANUAL_RESULT.set(result);
+            MANUAL_RUNNING.set(false);
+        }
+        return result;
+    }
 
     /**
      * 在 {@code masterDataSource} 工厂方法内调用（早于业务 {@code @PostConstruct}）。
