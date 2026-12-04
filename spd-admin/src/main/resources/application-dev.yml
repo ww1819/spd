@@ -208,8 +208,10 @@ logging:
 # 用户配置
 user:
     password:
-        # 密码最大错误次数
-        maxRetryCount: 5
+        # 密码最大错误次数（达到后锁定账号）
+        maxRetryCount: 6
+        # 连续错误达到该次数后，下次登录须图形验证码
+        captchaThreshold: 3
         # 密码锁定时间（默认10分钟）
         lockTime: 10
 

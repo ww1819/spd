@@ -40,9 +40,7 @@ public class SysConfigController extends BaseController
 {
     /** 布局设置等按键更新允许的品牌/Logo 相关键 */
     private static final Set<String> UPDATE_BY_KEY_WHITELIST = new HashSet<>(Arrays.asList(
-            "sys.index.sidebarLogo",
-            "sys.index.sidebarLogoUrl",
-            "sys.index.sidebarLogoEnabled"
+            "sys.index.sidebarLogo"
     ));
 
     @Autowired
@@ -140,22 +138,9 @@ public class SysConfigController extends BaseController
             return error("该参数不允许按键更新");
         }
         if ("sys.index.sidebarLogo".equals(configKey)
-                && !"1".equals(configValue) && !"2".equals(configValue))
+                && !"0".equals(configValue) && !"1".equals(configValue) && !"2".equals(configValue))
         {
-            return error("侧边栏Logo参数值只能为 1 或 2");
-        }
-        if ("sys.index.sidebarLogoEnabled".equals(configKey))
-        {
-            String v = configValue == null ? "" : configValue.trim().toLowerCase();
-            if (!"true".equals(v) && !"false".equals(v) && !"1".equals(v) && !"0".equals(v))
-            {
-                return error("侧栏Logo开关只能为 true/false");
-            }
-            configValue = ("true".equals(v) || "1".equals(v)) ? "true" : "false";
-        }
-        if ("sys.index.sidebarLogoUrl".equals(configKey) && configValue == null)
-        {
-            configValue = "";
+            return error("侧边栏Logo参数值只能为 0（隐藏）、1 或 2");
         }
         int rows = configService.updateConfigByKey(configKey, configValue, getUserIdStr());
         if (rows <= 0)

@@ -22,6 +22,7 @@ import com.spd.common.exception.user.CaptchaException;
 import com.spd.common.exception.user.CaptchaExpireException;
 import com.spd.common.exception.user.UserNotExistsException;
 import com.spd.common.exception.user.UserPasswordNotMatchException;
+import com.spd.common.exception.user.UserPasswordRetryLimitExceedException;
 import com.spd.common.utils.DateUtils;
 import com.spd.common.utils.MessageUtils;
 import com.spd.common.utils.SecurityUtils;
@@ -67,6 +68,9 @@ public class SysLoginService
     @Autowired
     private ISysConfigService configService;
 
+    @Autowired
+    private SysPasswordService passwordService;
+
     /**
      * 登录验证
      *
@@ -80,8 +84,6 @@ public class SysLoginService
      */
     public String login(String username, String password, String code, String uuid, String customerId, String systemType)
     {
-        // 验证码校验
-        validateCaptcha(username, code, uuid);
         // 登录前置校验
         loginPreCheck(username, password, customerId);
         // 非平台管理员用户：若未传入租户 customerId，则使用系统设置的默认租户id（防止走 NoCustomer 查询）
@@ -101,6 +103,8 @@ public class SysLoginService
             String prefix = "hc".equalsIgnoreCase(StringUtils.trimToEmpty(systemType)) ? "hc:" : "id:";
             effectiveUsername = prefix + customerId.trim() + "|" + username;
         }
+        // 验证码：全局开启，或密码错误次数已达阈值时强制校验
+        validateCaptcha(username, code, uuid, effectiveUsername);
         // 用户验证
         Authentication authentication = null;
         try
@@ -112,10 +116,21 @@ public class SysLoginService
         }
         catch (Exception e)
         {
+            UserPasswordNotMatchException pwdEx = findCause(e, UserPasswordNotMatchException.class);
+            if (pwdEx != null)
+            {
+                throw pwdEx;
+            }
+            UserPasswordRetryLimitExceedException lockEx = findCause(e, UserPasswordRetryLimitExceedException.class);
+            if (lockEx != null)
+            {
+                throw lockEx;
+            }
             if (e instanceof BadCredentialsException)
             {
                 AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.password.not.match")));
-                throw new UserPasswordNotMatchException();
+                int retryCount = passwordService.getRetryCount(effectiveUsername);
+                throw new UserPasswordNotMatchException(retryCount, passwordService.isCaptchaRequired(effectiveUsername));
             }
             else
             {
@@ -247,32 +262,49 @@ public class SysLoginService
     }
 
     /**
-     * 校验验证码
+     * 校验验证码：全局开启，或该账号密码错误次数已达阈值时强制校验。
      *
-     * @param username 用户名
+     * @param username 用户名（日志用）
      * @param code 验证码
      * @param uuid 唯一标识
-     * @return 结果
+     * @param effectiveUsername Redis 错误计数键对应的登录名（可含 hc:tenant|user）
      */
-    public void validateCaptcha(String username, String code, String uuid)
+    public void validateCaptcha(String username, String code, String uuid, String effectiveUsername)
     {
         boolean captchaEnabled = configService.selectCaptchaEnabled();
-        if (captchaEnabled)
+        boolean captchaRequiredByRetry = passwordService.isCaptchaRequired(effectiveUsername);
+        if (!captchaEnabled && !captchaRequiredByRetry)
         {
-            String verifyKey = CacheConstants.CAPTCHA_CODE_KEY + StringUtils.nvl(uuid, "");
-            String captcha = redisCache.getCacheObject(verifyKey);
-            redisCache.deleteObject(verifyKey);
-            if (captcha == null)
-            {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire")));
-                throw new CaptchaExpireException();
-            }
-            if (!code.equalsIgnoreCase(captcha))
-            {
-                AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.error")));
-                throw new CaptchaException();
-            }
+            return;
         }
+        String verifyKey = CacheConstants.CAPTCHA_CODE_KEY + StringUtils.nvl(uuid, "");
+        String captcha = redisCache.getCacheObject(verifyKey);
+        redisCache.deleteObject(verifyKey);
+        if (captcha == null)
+        {
+            AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.expire")));
+            throw new CaptchaExpireException();
+        }
+        if (StringUtils.isEmpty(code) || !code.equalsIgnoreCase(captcha))
+        {
+            AsyncManager.me().execute(AsyncFactory.recordLogininfor(username, Constants.LOGIN_FAIL, MessageUtils.message("user.jcaptcha.error")));
+            throw new CaptchaException();
+        }
+    }
+
+    private static <T extends Throwable> T findCause(Throwable e, Class<T> type)
+    {
+        Throwable cur = e;
+        int depth = 0;
+        while (cur != null && depth++ < 12)
+        {
+            if (type.isInstance(cur))
+            {
+                return type.cast(cur);
+            }
+            cur = cur.getCause();
+        }
+        return null;
     }
 
     /**

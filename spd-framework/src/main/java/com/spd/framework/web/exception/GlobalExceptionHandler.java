@@ -22,6 +22,8 @@ import com.spd.common.exception.DemoModeException;
 import com.spd.common.exception.ServiceException;
 import com.spd.common.exception.DocRefQtyValidationException;
 import com.spd.common.exception.GzInventoryValidationException;
+import com.spd.common.exception.user.UserPasswordNotMatchException;
+import com.spd.common.exception.user.UserPasswordRetryLimitExceedException;
 import com.spd.common.utils.StringUtils;
 import com.spd.common.utils.SecurityUtils;
 import com.spd.framework.web.filter.RequestCostFilter;
@@ -78,6 +80,33 @@ public class GlobalExceptionHandler
         log.error(e.getMessage(), e);
         Integer code = e.getCode();
         return StringUtils.isNotNull(code) ? AjaxResult.error(code, e.getMessage()) : AjaxResult.error(e.getMessage());
+    }
+
+    /**
+     * 密码错误：附带失败次数与是否须图形验证码，供登录页展示验证码
+     */
+    @ExceptionHandler(UserPasswordNotMatchException.class)
+    public AjaxResult handleUserPasswordNotMatchException(UserPasswordNotMatchException e)
+    {
+        AjaxResult ajax = AjaxResult.error(e.getMessage());
+        if (e.getRetryCount() != null)
+        {
+            ajax.put("retryCount", e.getRetryCount());
+        }
+        ajax.put("captchaRequired", e.isCaptchaRequired());
+        return ajax;
+    }
+
+    /**
+     * 密码错误次数超限锁定
+     */
+    @ExceptionHandler(UserPasswordRetryLimitExceedException.class)
+    public AjaxResult handleUserPasswordRetryLimitExceedException(UserPasswordRetryLimitExceedException e)
+    {
+        AjaxResult ajax = AjaxResult.error(e.getMessage());
+        ajax.put("accountLocked", true);
+        ajax.put("captchaRequired", true);
+        return ajax;
     }
 
     /**
