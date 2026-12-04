@@ -23,6 +23,8 @@ public interface PurchaseContractMapper {
 
     int updatePurchaseContract(PurchaseContract bill);
 
+    int updateContractPdf(PurchaseContract bill);
+
     int updateBillStatus(PurchaseContract bill);
 
     int batchInsertEntry(@Param("list") List<PurchaseContractEntry> list);

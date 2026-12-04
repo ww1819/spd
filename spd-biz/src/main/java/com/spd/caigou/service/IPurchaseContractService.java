@@ -17,6 +17,9 @@ public interface IPurchaseContractService {
 
     int updatePurchaseContract(PurchaseContract bill);
 
+    /** 保存合同 PDF 附件路径（不改明细/状态） */
+    int updateContractPdf(Long id, String pdfFileName, String pdfFilePath);
+
     int submitPurchaseContractByIds(Long[] ids);
 
     int auditPurchaseContractByIds(Long[] ids);

@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS `purchase_contract` (
   `contact_phone` varchar(32) DEFAULT NULL COMMENT '联系电话',
   `company_address` varchar(200) DEFAULT NULL COMMENT '公司地址',
   `social_credit_code` varchar(64) DEFAULT NULL COMMENT '社会统一代码',
+  `pdf_file_name` varchar(255) DEFAULT NULL COMMENT '合同PDF原始文件名',
+  `pdf_file_path` varchar(500) DEFAULT NULL COMMENT '合同PDF存储路径',
   `bill_status` char(1) DEFAULT '0' COMMENT '单据状态 0未提交 1未审核 2已审核',
   `audit_by` varchar(64) DEFAULT NULL COMMENT '审核人',
   `audit_by_name` varchar(64) DEFAULT NULL COMMENT '审核人姓名',

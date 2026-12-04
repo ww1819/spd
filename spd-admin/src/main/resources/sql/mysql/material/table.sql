@@ -5048,6 +5048,8 @@ CREATE TABLE IF NOT EXISTS `purchase_contract` (
   `contact_phone` varchar(32) DEFAULT NULL COMMENT 'contact phone',
   `company_address` varchar(200) DEFAULT NULL COMMENT 'company address',
   `social_credit_code` varchar(64) DEFAULT NULL COMMENT 'social credit code',
+  `pdf_file_name` varchar(255) DEFAULT NULL COMMENT 'contract pdf original name',
+  `pdf_file_path` varchar(500) DEFAULT NULL COMMENT 'contract pdf path',
   `bill_status` char(1) DEFAULT '0' COMMENT '0 draft 1 submitted 2 audited',
   `audit_by` varchar(64) DEFAULT NULL COMMENT 'auditor',
   `audit_by_name` varchar(64) DEFAULT NULL COMMENT 'auditor name',

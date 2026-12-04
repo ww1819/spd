@@ -128,6 +128,34 @@ public class PurchaseContractServiceImpl implements IPurchaseContractService {
         return rows;
     }
 
+    @Override
+    public int updateContractPdf(Long id, String pdfFileName, String pdfFilePath) {
+        if (id == null) {
+            throw new ServiceException("合同不存在");
+        }
+        if (StringUtils.isEmpty(pdfFilePath)) {
+            throw new ServiceException("请上传合同 PDF 文件");
+        }
+        String pathLower = pdfFilePath.toLowerCase();
+        String nameLower = pdfFileName == null ? "" : pdfFileName.toLowerCase();
+        if (!pathLower.endsWith(".pdf") && !nameLower.endsWith(".pdf")) {
+            throw new ServiceException("合同附件仅支持 PDF 格式");
+        }
+        PurchaseContract existing = purchaseContractMapper.selectPurchaseContractById(id);
+        if (existing == null) {
+            throw new ServiceException("合同不存在");
+        }
+        SecurityUtils.ensureTenantAccess(existing.getTenantId());
+        PurchaseContract upd = new PurchaseContract();
+        upd.setId(id);
+        upd.setPdfFileName(StringUtils.isEmpty(pdfFileName) ? "contract.pdf" : pdfFileName.trim());
+        upd.setPdfFilePath(pdfFilePath.trim());
+        upd.setUpdateBy(SecurityUtils.getUserIdStr());
+        upd.setUpdateByName(currentNickName());
+        upd.setUpdateTime(DateUtils.getNowDate());
+        return purchaseContractMapper.updateContractPdf(upd);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     @Override
     public int submitPurchaseContractByIds(Long[] ids) {

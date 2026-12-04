@@ -6285,3 +6285,8 @@ CALL add_table_column('purchase_contract', 'company_address', 'varchar(200)', '¹
 /
 CALL add_table_column('purchase_contract', 'social_credit_code', 'varchar(64)', 'Éç»áÍ³Ò»´úÂë', NULL);
 /
+-- ========== SCHEMA-GAP 2026-12-04: purchase_contract PDF attachment ==========
+CALL add_table_column('purchase_contract', 'pdf_file_name', 'varchar(255)', 'contract pdf original name', NULL);
+/
+CALL add_table_column('purchase_contract', 'pdf_file_path', 'varchar(500)', 'contract pdf path', NULL);
+/

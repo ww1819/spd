@@ -54,6 +54,17 @@ public class PurchaseContractController extends BaseController {
         return toAjax(purchaseContractService.updatePurchaseContract(bill));
     }
 
+    /** 上传合同 PDF：前端先调 /common/upload，再把路径落到合同 */
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
+    @Log(title = "采购合同PDF", businessType = BusinessType.UPDATE)
+    @PutMapping("/pdf")
+    public AjaxResult uploadPdf(@RequestBody Map<String, Object> params) {
+        Long id = params == null || params.get("id") == null ? null : Long.valueOf(String.valueOf(params.get("id")));
+        String pdfFileName = params == null || params.get("pdfFileName") == null ? null : String.valueOf(params.get("pdfFileName"));
+        String pdfFilePath = params == null || params.get("pdfFilePath") == null ? null : String.valueOf(params.get("pdfFilePath"));
+        return toAjax(purchaseContractService.updateContractPdf(id, pdfFileName, pdfFilePath));
+    }
+
     @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
     @Log(title = "采购合同提交", businessType = BusinessType.UPDATE)
     @PutMapping("/submit")

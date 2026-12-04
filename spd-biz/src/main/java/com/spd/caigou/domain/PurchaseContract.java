@@ -60,6 +60,12 @@ public class PurchaseContract extends BaseEntity {
     /** 社会统一代码 */
     private String socialCreditCode;
 
+    /** 合同 PDF 原始文件名 */
+    private String pdfFileName;
+
+    /** 合同 PDF 存储路径（/profile/...） */
+    private String pdfFilePath;
+
     /** 0未提交 1未审核 2已审核 */
     private String billStatus;
 
@@ -215,6 +221,22 @@ public class PurchaseContract extends BaseEntity {
 
     public void setSocialCreditCode(String socialCreditCode) {
         this.socialCreditCode = socialCreditCode;
+    }
+
+    public String getPdfFileName() {
+        return pdfFileName;
+    }
+
+    public void setPdfFileName(String pdfFileName) {
+        this.pdfFileName = pdfFileName;
+    }
+
+    public String getPdfFilePath() {
+        return pdfFilePath;
+    }
+
+    public void setPdfFilePath(String pdfFilePath) {
+        this.pdfFilePath = pdfFilePath;
     }
 
     public String getBillStatus() {
