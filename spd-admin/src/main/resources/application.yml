@@ -10,13 +10,21 @@ server:
     # 患者收费抓取等长耗时接口（默认约 20s 易超时）
     connection-timeout: 300000
 
-# SQL 启动脚本（按 table → column → view → trigger → procedure 顺序执行）
+# SQL 启动脚本（结构版本未变则跳过；改 material DDL/菜单后请 bump schema-version）
 spd:
   sql:
     init:
       enabled: true
       location: classpath:sql/mysql/
       fail-on-error: false
+      # true=仅 schema-version 相对库内 applied_version 变化时执行
+      upgrade-only: true
+      # 结构版本（与展示用 spd.version 解耦）；改 table/column/menu 等脚本时手动 +1
+      schema-version: "2"
+      # 存量库增量脚本（逗号分隔，相对 sql/mysql/material/）
+      upgrade-scripts: procedure.sql,column.sql,mat_scm_archive.sql,view.sql,menu.sql,menu_dir_restructure.sql,insert.sql,sql_init_manual_menu.sql
+      # 空库或 upgrade-only=false 时的全量顺序
+      full-scripts: table.sql,cleanup_duplicate_fd_supplier_factory.sql,column.sql,mat_scm_archive.sql,view.sql,trigger.sql,procedure.sql,function.sql,menu.sql,menu_dir_restructure.sql,insert.sql,focus18_data.sql,data_integrity.sql,sql_init_manual_menu.sql
   # HIS 患者收费镜像抓取（SQL Server 视图较慢时需加大超时、缩小分段）
   his:
     fetch:
