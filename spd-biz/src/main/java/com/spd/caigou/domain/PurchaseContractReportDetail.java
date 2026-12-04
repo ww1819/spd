@@ -1,6 +1,7 @@
 package com.spd.caigou.domain;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.spd.common.annotation.Excel;
 
 import java.math.BigDecimal;
 import java.util.Date;
@@ -11,29 +12,48 @@ import java.util.Date;
 public class PurchaseContractReportDetail {
     private Long id;
     private Long contractId;
+    @Excel(name = "单号")
     private String billNo;
+    @Excel(name = "合同编号")
     private String contractNo;
+    @Excel(name = "合同名称")
     private String contractName;
+    @Excel(name = "合同金额")
     private BigDecimal contractAmt;
+    @Excel(name = "合同开始日期", width = 14, dateFormat = "yyyy-MM-dd")
     @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
     private Date contractStartDate;
+    @Excel(name = "合同结束日期", width = 14, dateFormat = "yyyy-MM-dd")
     @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
     private Date contractEndDate;
     private Long materialId;
+    @Excel(name = "产品编码")
     private String materialCode;
+    @Excel(name = "产品名称")
     private String materialName;
+    @Excel(name = "规格")
     private String speci;
+    @Excel(name = "型号")
     private String model;
+    @Excel(name = "单位")
     private String unitName;
+    @Excel(name = "单价")
     private BigDecimal unitPrice;
+    @Excel(name = "注册证号")
     private String regNo;
+    @Excel(name = "生产厂家")
     private String manufacturer;
     private Long supplierId;
+    @Excel(name = "供应商")
     private String supplierName;
+    @Excel(name = "申请人")
     private String createByName;
+    @Excel(name = "申请日期", width = 14, dateFormat = "yyyy-MM-dd")
     @JsonFormat(pattern = "yyyy-MM-dd", timezone = "GMT+8")
     private Date billDate;
+    @Excel(name = "审核人")
     private String auditByName;
+    @Excel(name = "审核日期", width = 20, dateFormat = "yyyy-MM-dd HH:mm:ss")
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date auditDate;
     private String billStatus;

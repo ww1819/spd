@@ -2,12 +2,14 @@ package com.spd.caigou.controller;
 
 import com.spd.caigou.domain.PurchaseContract;
 import com.spd.caigou.domain.PurchaseContractReportDetail;
+import com.spd.caigou.domain.PurchaseContractReportSummary;
 import com.spd.caigou.service.IPurchaseContractService;
 import com.spd.common.annotation.Log;
 import com.spd.common.core.controller.BaseController;
 import com.spd.common.core.domain.AjaxResult;
 import com.spd.common.core.page.TableDataInfo;
 import com.spd.common.enums.BusinessType;
+import com.spd.common.utils.poi.ExcelUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -56,6 +60,35 @@ public class PurchaseContractController extends BaseController {
         startPage();
         List<PurchaseContract> list = purchaseContractService.selectReportSummaryList(query);
         return getDataTable(list);
+    }
+
+    /** 导出合同报表明细表 */
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list') or @ss.hasPermi('caigou:contract:report')")
+    @Log(title = "合同报表明细", businessType = BusinessType.EXPORT)
+    @PostMapping("/report/exportDetail")
+    public void exportDetail(HttpServletResponse response, PurchaseContract query) {
+        List<PurchaseContractReportDetail> list = purchaseContractService.selectReportDetailList(query);
+        ExcelUtil<PurchaseContractReportDetail> util = new ExcelUtil<>(PurchaseContractReportDetail.class);
+        util.exportExcel(response, list, "合同明细表");
+    }
+
+    /** 导出合同报表汇总表 */
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list') or @ss.hasPermi('caigou:contract:report')")
+    @Log(title = "合同报表汇总", businessType = BusinessType.EXPORT)
+    @PostMapping("/report/exportSummary")
+    public void exportSummary(HttpServletResponse response, PurchaseContract query) {
+        List<PurchaseContract> list = purchaseContractService.selectReportSummaryList(query);
+        List<PurchaseContractReportSummary> rows = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            PurchaseContract row = list.get(i);
+            PurchaseContractReportSummary item = new PurchaseContractReportSummary();
+            item.setIndex(i + 1);
+            item.setSupplierName(row.getSupplierName());
+            item.setContractAmt(row.getContractAmt());
+            rows.add(item);
+        }
+        ExcelUtil<PurchaseContractReportSummary> util = new ExcelUtil<>(PurchaseContractReportSummary.class);
+        util.exportExcel(response, rows, "合同汇总表");
     }
 
     @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
