@@ -8,7 +8,8 @@
 
     <select id="selectList" resultType="com.spd.foundation.domain.SpdFoundationDataSnapshot">
         select id, tenant_id as tenantId, entity_type as entityType, entity_id as entityId,
-               before_json as beforeJson, after_json as afterJson, create_by as createBy, create_time as createTime
+               before_json as beforeJson, after_json as afterJson, create_by as createBy,
+               create_by_name as createByName, create_time as createTime
         from spd_foundation_data_snapshot
         where IFNULL(is_deleted,0)=0 AND tenant_id = #{tenantId}
         <if test="entityType != null and entityType != ''">and entity_type = #{entityType}</if>

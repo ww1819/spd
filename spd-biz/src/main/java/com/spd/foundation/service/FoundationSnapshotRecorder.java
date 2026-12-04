@@ -34,6 +34,7 @@ public class FoundationSnapshotRecorder
         row.setBeforeJson(before == null ? null : JSON.toJSONString(before));
         row.setAfterJson(after == null ? null : JSON.toJSONString(after));
         row.setCreateBy(op);
+        row.setCreateByName(SecurityUtils.getUsernameSafe());
         spdFoundationDataSnapshotMapper.insert(row);
     }
 }
