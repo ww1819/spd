@@ -6,8 +6,13 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.Statement;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
@@ -24,12 +29,11 @@ import org.springframework.stereotype.Component;
 import com.alibaba.druid.pool.DruidDataSource;
 
 /**
- * 启动时按顺序执行 SQL 脚本：table → column → view → trigger → procedure。
- * 脚本内用单独一行的「/」分隔每条要执行的语句，按「/」分次执行。
+ * 启动时按顺序执行 material SQL 脚本。
  * <p>
- * 业务 Bean（如 SysConfig/SysJob）的 {@code @PostConstruct} 早于 {@link ApplicationRunner}，
- * 因此主路径在 {@code masterDataSource} 创建时由 {@link #runEarlyIfEnabled} 执行；
- * {@link ApplicationRunner} 仅作兜底（已执行则跳过）。
+ * 默认 {@code upgrade-only=true}：比对 {@code spd.sql.init.schema-version} 与库内
+ * {@code spd.sql.init.applied_version}，版本未变则跳过；变更时存量跑增量脚本、空库跑全量。
+ * 主路径在 {@code masterDataSource} 创建时早跑（早于业务 {@code @PostConstruct}）。
  * </p>
  *
  * @author spd
@@ -41,7 +45,13 @@ public class SqlInitRunner implements ApplicationRunner
 {
     private static final Logger log = LoggerFactory.getLogger(SqlInitRunner.class);
 
-    private static final String[] SCRIPT_ORDER = {
+    private static final String CONFIG_KEY_APPLIED_VERSION = "spd.sql.init.applied_version";
+    private static final String CONFIG_KEY_LAST_RUN = "spd.sql.init.last_run";
+
+    /** 空库探测：材料主数据表存在则视为存量库 */
+    private static final String CORE_TABLE_PROBE = "fd_material";
+
+    private static final String[] DEFAULT_FULL_SCRIPTS = {
         "table.sql",
         "cleanup_duplicate_fd_supplier_factory.sql",
         "column.sql",
@@ -57,20 +67,31 @@ public class SqlInitRunner implements ApplicationRunner
         "data_integrity.sql"
     };
 
+    private static final String[] DEFAULT_UPGRADE_SCRIPTS = {
+        "procedure.sql",
+        "column.sql",
+        "mat_scm_archive.sql",
+        "view.sql",
+        "menu.sql",
+        "menu_dir_restructure.sql",
+        "insert.sql"
+    };
+
     /** 全 JVM 只执行一次（早跑成功后 ApplicationRunner 跳过） */
     private static final AtomicBoolean EXECUTED = new AtomicBoolean(false);
 
     private final DataSource masterDataSource;
     private final ResourceLoader resourceLoader;
 
-    /** 是否启用启动时执行 SQL 脚本（与 {@code spd.sql.init.enabled} 一致，供绑定） */
     private boolean enabled = true;
-
-    /** 脚本根路径，如 classpath:sql/mysql/ 或 file:./sql/mysql/ */
     private String location = "classpath:sql/mysql/";
-
-    /** 某脚本执行失败是否中断应用启动 */
     private boolean failOnError = false;
+    /** 版本未变则跳过（推荐生产） */
+    private boolean upgradeOnly = true;
+    /** 结构版本；改 material DDL/菜单脚本时手动 +1 */
+    private String schemaVersion = "1";
+    private String upgradeScripts = String.join(",", DEFAULT_UPGRADE_SCRIPTS);
+    private String fullScripts = String.join(",", DEFAULT_FULL_SCRIPTS);
 
     public SqlInitRunner(
             @Qualifier("masterDataSource") DataSource masterDataSource,
@@ -80,43 +101,23 @@ public class SqlInitRunner implements ApplicationRunner
         this.resourceLoader = resourceLoader;
     }
 
-    public boolean isEnabled()
-    {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled)
-    {
-        this.enabled = enabled;
-    }
-
-    public String getLocation()
-    {
-        return location;
-    }
-
-    public void setLocation(String location)
-    {
-        this.location = location;
-    }
-
-    public boolean isFailOnError()
-    {
-        return failOnError;
-    }
-
-    public void setFailOnError(boolean failOnError)
-    {
-        this.failOnError = failOnError;
-    }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public String getLocation() { return location; }
+    public void setLocation(String location) { this.location = location; }
+    public boolean isFailOnError() { return failOnError; }
+    public void setFailOnError(boolean failOnError) { this.failOnError = failOnError; }
+    public boolean isUpgradeOnly() { return upgradeOnly; }
+    public void setUpgradeOnly(boolean upgradeOnly) { this.upgradeOnly = upgradeOnly; }
+    public String getSchemaVersion() { return schemaVersion; }
+    public void setSchemaVersion(String schemaVersion) { this.schemaVersion = schemaVersion; }
+    public String getUpgradeScripts() { return upgradeScripts; }
+    public void setUpgradeScripts(String upgradeScripts) { this.upgradeScripts = upgradeScripts; }
+    public String getFullScripts() { return fullScripts; }
+    public void setFullScripts(String fullScripts) { this.fullScripts = fullScripts; }
 
     /**
      * 在 {@code masterDataSource} 工厂方法内调用（早于业务 {@code @PostConstruct}）。
-     * <p>
-     * 注意：此时 {@code @ConfigurationProperties} 尚未把 url 绑到 Druid 对象上，
-     * 必须从 Environment 读取 {@code spring.datasource.druid.master.*}，否则会出现
-     * {@code The url cannot be null} 且 EXECUTED 被置位导致 ApplicationRunner 跳过。
-     * </p>
      */
     public static void runEarlyIfEnabled(DataSource masterDataSource, Environment env, ResourceLoader resourceLoader)
     {
@@ -143,10 +144,15 @@ public class SqlInitRunner implements ApplicationRunner
         }
         String loc = normalizeLocation(env.getProperty("spd.sql.init.location", "classpath:sql/mysql/"));
         boolean fail = Boolean.TRUE.equals(env.getProperty("spd.sql.init.fail-on-error", Boolean.class, false));
+        boolean upgradeOnly = !Boolean.FALSE.equals(env.getProperty("spd.sql.init.upgrade-only", Boolean.class, true));
+        String schemaVer = trim(env.getProperty("spd.sql.init.schema-version", "1"));
+        String upgradeCsv = env.getProperty("spd.sql.init.upgrade-scripts", String.join(",", DEFAULT_UPGRADE_SCRIPTS));
+        String fullCsv = env.getProperty("spd.sql.init.full-scripts", String.join(",", DEFAULT_FULL_SCRIPTS));
         log.info("SqlInitRunner：用 Environment JDBC 配置早执行 material 脚本（早于业务 @PostConstruct）");
         try
         {
-            runMaterialScripts(masterDataSource, resourceLoader, loc, fail, jdbcUrl.trim(), jdbcUser, jdbcPass);
+            runMaterialScripts(masterDataSource, resourceLoader, loc, fail, jdbcUrl.trim(), jdbcUser, jdbcPass,
+                    upgradeOnly, schemaVer, upgradeCsv, fullCsv);
         }
         catch (RuntimeException ex)
         {
@@ -167,42 +173,261 @@ public class SqlInitRunner implements ApplicationRunner
             log.info("SqlInitRunner：material 脚本已在 DataSource 创建时执行，跳过 ApplicationRunner");
             return;
         }
-        String loc = normalizeLocation(location);
-        boolean fail = failOnError;
         log.info("SqlInitRunner：ApplicationRunner 兜底执行 material 脚本");
-        runMaterialScripts(masterDataSource, resourceLoader, loc, fail, null, null, null);
+        runMaterialScripts(masterDataSource, resourceLoader, normalizeLocation(location), failOnError,
+                null, null, null, upgradeOnly, trim(schemaVersion), upgradeScripts, fullScripts);
     }
 
     private static void runMaterialScripts(DataSource masterDataSource, ResourceLoader resourceLoader,
-            String loc, boolean fail, String jdbcUrl, String jdbcUser, String jdbcPass)
+            String loc, boolean fail, String jdbcUrl, String jdbcUser, String jdbcPass,
+            boolean upgradeOnly, String schemaVer, String upgradeCsv, String fullCsv)
             throws IllegalStateException
     {
-        for (String scriptName : SCRIPT_ORDER)
+        Connection probeConn = null;
+        try
         {
-            String path = loc + "material/" + scriptName;
-            Resource resource = resourceLoader.getResource(path);
-            if (!resource.exists())
+            probeConn = getRawConnection(masterDataSource, jdbcUrl, jdbcUser, jdbcPass);
+            if (upgradeOnly)
             {
-                log.debug("材料管理SQL 脚本不存在，跳过: {}", path);
-                continue;
+                if (schemaVer == null || schemaVer.isEmpty())
+                {
+                    log.warn("SqlInitRunner：schema-version 为空，无法比对，跳过脚本");
+                    return;
+                }
+                String applied = readAppliedVersion(probeConn);
+                if (schemaVer.equals(applied))
+                {
+                    log.info("SqlInitRunner：结构版本未变，跳过 material 脚本 schema-version={}", schemaVer);
+                    return;
+                }
+                log.info("SqlInitRunner：将执行 material 脚本 schema-version={} (applied={})",
+                        schemaVer, applied == null || applied.isEmpty() ? "(none)" : applied);
+            }
+            else
+            {
+                log.warn("SqlInitRunner：upgrade-only=false，每次启动执行脚本 schema-version={}", schemaVer);
             }
 
-            try
+            String[] scripts = resolveScripts(probeConn, upgradeOnly, upgradeCsv, fullCsv);
+            boolean hasError = false;
+            for (String scriptName : scripts)
             {
-                String content = readResource(resource);
-                List<String> statements = parseStatements(content);
-                executeStatements(masterDataSource, statements, scriptName, fail, jdbcUrl, jdbcUser, jdbcPass);
-                log.info("材料管理SQL 脚本执行完成: {}", scriptName);
-            }
-            catch (Exception e)
-            {
-                log.error("材料管理SQL 脚本执行失败: {}", scriptName, e);
-                if (fail)
+                String path = loc + "material/" + scriptName;
+                Resource resource = resourceLoader.getResource(path);
+                if (!resource.exists())
                 {
-                    throw new IllegalStateException("材料管理SQL 脚本执行失败: " + scriptName, e);
+                    log.debug("材料管理SQL 脚本不存在，跳过: {}", path);
+                    continue;
+                }
+                try
+                {
+                    String content = readResource(resource);
+                    List<String> statements = parseStatements(content);
+                    Exception err = executeStatements(masterDataSource, statements, scriptName, fail,
+                            jdbcUrl, jdbcUser, jdbcPass);
+                    if (err != null)
+                    {
+                        hasError = true;
+                        if (fail)
+                        {
+                            throw new IllegalStateException("材料管理SQL 脚本执行失败: " + scriptName, err);
+                        }
+                    }
+                    log.info("材料管理SQL 脚本执行完成: {}", scriptName);
+                }
+                catch (IllegalStateException e)
+                {
+                    throw e;
+                }
+                catch (Exception e)
+                {
+                    hasError = true;
+                    log.error("材料管理SQL 脚本执行失败: {}", scriptName, e);
+                    if (fail)
+                    {
+                        throw new IllegalStateException("材料管理SQL 脚本执行失败: " + scriptName, e);
+                    }
+                }
+            }
+
+            if (upgradeOnly && schemaVer != null && !schemaVer.isEmpty())
+            {
+                if (hasError)
+                {
+                    log.warn("SqlInitRunner：执行有错误，不更新 applied_version");
+                }
+                else
+                {
+                    try
+                    {
+                        // 连接可能已超时，重新取
+                        if (probeConn != null)
+                        {
+                            try { probeConn.close(); } catch (Exception ignored) { }
+                        }
+                        probeConn = getRawConnection(masterDataSource, jdbcUrl, jdbcUser, jdbcPass);
+                        recordAppliedVersion(probeConn, schemaVer, scripts);
+                    }
+                    catch (Exception e)
+                    {
+                        log.warn("SqlInitRunner：记录 applied_version 失败", e);
+                    }
                 }
             }
         }
+        catch (IllegalStateException e)
+        {
+            throw e;
+        }
+        catch (Exception e)
+        {
+            log.error("SqlInitRunner：执行失败", e);
+            if (fail)
+            {
+                throw new IllegalStateException("SqlInitRunner 执行失败", e);
+            }
+        }
+        finally
+        {
+            if (probeConn != null)
+            {
+                try { probeConn.close(); } catch (Exception ignored) { }
+            }
+        }
+    }
+
+    private static String[] resolveScripts(Connection conn, boolean upgradeOnly, String upgradeCsv, String fullCsv)
+    {
+        String[] full = splitScriptList(fullCsv, DEFAULT_FULL_SCRIPTS);
+        String[] upgrade = splitScriptList(upgradeCsv, DEFAULT_UPGRADE_SCRIPTS);
+        if (!upgradeOnly)
+        {
+            return full;
+        }
+        if (!coreTablesExist(conn))
+        {
+            log.info("SqlInitRunner：检测到空库，执行全量脚本");
+            return full;
+        }
+        log.info("SqlInitRunner：存量库，执行增量脚本");
+        return upgrade;
+    }
+
+    private static boolean coreTablesExist(Connection conn)
+    {
+        String sql = "SELECT COUNT(1) FROM information_schema.tables "
+                + "WHERE table_schema = DATABASE() AND table_name = '" + CORE_TABLE_PROBE + "'";
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery(sql))
+        {
+            return rs.next() && rs.getInt(1) > 0;
+        }
+        catch (Exception e)
+        {
+            log.warn("SqlInitRunner：探测核心表失败，按存量增量处理", e);
+            return true;
+        }
+    }
+
+    private static String readAppliedVersion(Connection conn)
+    {
+        String sql = "SELECT config_value FROM sys_config WHERE config_key = ? LIMIT 1";
+        try (PreparedStatement ps = conn.prepareStatement(sql))
+        {
+            ps.setString(1, CONFIG_KEY_APPLIED_VERSION);
+            try (ResultSet rs = ps.executeQuery())
+            {
+                if (rs.next())
+                {
+                    return trim(rs.getString(1));
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            log.debug("SqlInitRunner：读取 applied_version 失败（可能尚未建表）: {}", e.getMessage());
+        }
+        return "";
+    }
+
+    private static void recordAppliedVersion(Connection conn, String ver, String[] scripts) throws Exception
+    {
+        String now = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+        String lastRun = trimTo(ver + "@" + now + ";" + String.join(",", scripts), 500);
+        upsertConfig(conn, CONFIG_KEY_APPLIED_VERSION, "SQL结构脚本-已应用版本", ver);
+        upsertConfig(conn, CONFIG_KEY_LAST_RUN, "SQL结构脚本-最近执行", lastRun);
+        log.info("SqlInitRunner：已记录 applied_version={}", ver);
+    }
+
+    private static void upsertConfig(Connection conn, String key, String name, String value) throws Exception
+    {
+        String select = "SELECT config_id FROM sys_config WHERE config_key = ? LIMIT 1";
+        Long id = null;
+        try (PreparedStatement ps = conn.prepareStatement(select))
+        {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery())
+            {
+                if (rs.next())
+                {
+                    id = rs.getLong(1);
+                }
+            }
+        }
+        if (id != null)
+        {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE sys_config SET config_value = ?, update_by = 'sql-init', update_time = NOW() WHERE config_id = ?"))
+            {
+                ps.setString(1, value);
+                ps.setLong(2, id);
+                ps.executeUpdate();
+            }
+        }
+        else
+        {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO sys_config (config_name, config_key, config_value, config_type, create_by, create_time, remark) "
+                            + "VALUES (?, ?, ?, 'Y', 'sql-init', NOW(), ?)"))
+            {
+                ps.setString(1, name);
+                ps.setString(2, key);
+                ps.setString(3, value);
+                ps.setString(4, "由 SqlInitRunner 维护，请勿手工乱改");
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    private static String[] splitScriptList(String csv, String[] defaults)
+    {
+        if (csv == null || csv.trim().isEmpty())
+        {
+            return Arrays.copyOf(defaults, defaults.length);
+        }
+        List<String> out = new ArrayList<>();
+        for (String part : csv.split(","))
+        {
+            String name = part != null ? part.trim() : "";
+            if (!name.isEmpty())
+            {
+                out.add(name);
+            }
+        }
+        return out.isEmpty() ? Arrays.copyOf(defaults, defaults.length) : out.toArray(new String[0]);
+    }
+
+    private static String trim(String s)
+    {
+        return s == null ? "" : s.trim();
+    }
+
+    private static String trimTo(String s, int max)
+    {
+        if (s == null)
+        {
+            return "";
+        }
+        return s.length() <= max ? s : s.substring(0, max - 3) + "...";
     }
 
     private static String normalizeLocation(String location)
@@ -229,9 +454,6 @@ public class SqlInitRunner implements ApplicationRunner
         }
     }
 
-    /**
-     * 按单独一行的「/」分隔符解析 SQL，得到多条语句。
-     */
     private static List<String> parseStatements(String content)
     {
         List<String> statements = new ArrayList<>();
@@ -258,7 +480,6 @@ public class SqlInitRunner implements ApplicationRunner
         return statements;
     }
 
-    /** 仅注释或空白的片段不发送给 MySQL */
     private static boolean isCommentOrBlankOnly(String sql)
     {
         String s = sql.trim();
@@ -276,7 +497,8 @@ public class SqlInitRunner implements ApplicationRunner
         return sb.toString().trim().isEmpty();
     }
 
-    private static void executeStatements(DataSource masterDataSource, List<String> statements, String scriptName,
+    /** @return 首条错误；无错误返回 null */
+    private static Exception executeStatements(DataSource masterDataSource, List<String> statements, String scriptName,
             boolean failOnError, String jdbcUrl, String jdbcUser, String jdbcPass) throws Exception
     {
         Connection conn = getRawConnection(masterDataSource, jdbcUrl, jdbcUser, jdbcPass);
@@ -306,6 +528,7 @@ public class SqlInitRunner implements ApplicationRunner
             {
                 throw firstError;
             }
+            return firstError;
         }
         finally
         {
@@ -365,7 +588,6 @@ public class SqlInitRunner implements ApplicationRunner
     private static Connection getRawConnection(DataSource masterDataSource, String jdbcUrl, String jdbcUser,
             String jdbcPass) throws Exception
     {
-        // 优先 Environment 传入的 URL（工厂方法阶段 Druid 上 url 常为 null）
         if (jdbcUrl != null && !jdbcUrl.trim().isEmpty())
         {
             String url = appendSocketTimeout(jdbcUrl.trim(), SOCKET_TIMEOUT_MS);

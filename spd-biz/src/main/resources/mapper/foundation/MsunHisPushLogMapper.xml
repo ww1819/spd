@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.spd.foundation.mapper.MsunHisPushLogMapper">
+
+    <!-- 直查本库推送日志，不经 scminterface；表由接口包镜像 DDL 创建 -->
+    <select id="selectBillPushLogs" resultType="java.util.HashMap">
+        SELECT
+            log_id,
+            hospital_key,
+            tenant_id,
+            active_env,
+            spd_bill_id,
+            spd_entry_id,
+            bill_no,
+            bill_type,
+            api_code,
+            his_trace_id,
+            push_status,
+            push_msg,
+            insert_time,
+            request_json,
+            response_json
+        FROM m_msun_push_log
+        WHERE hospital_key = #{hospitalKey}
+          AND tenant_id = #{tenantId}
+          AND spd_bill_id = #{billId}
+        <if test="billType != null and billType != ''">
+          AND bill_type = #{billType}
+        </if>
+        ORDER BY insert_time DESC
+        LIMIT 50
+    </select>
+</mapper>
