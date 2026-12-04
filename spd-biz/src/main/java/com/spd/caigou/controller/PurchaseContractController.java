@@ -1,6 +1,7 @@
 package com.spd.caigou.controller;
 
 import com.spd.caigou.domain.PurchaseContract;
+import com.spd.caigou.domain.PurchaseContractReportDetail;
 import com.spd.caigou.service.IPurchaseContractService;
 import com.spd.common.annotation.Log;
 import com.spd.common.core.controller.BaseController;
@@ -39,6 +40,24 @@ public class PurchaseContractController extends BaseController {
         return getDataTable(list);
     }
 
+    /** 合同报表明细表 */
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list') or @ss.hasPermi('caigou:contract:report')")
+    @GetMapping("/report/detail")
+    public TableDataInfo reportDetail(PurchaseContract query) {
+        startPage();
+        List<PurchaseContractReportDetail> list = purchaseContractService.selectReportDetailList(query);
+        return getDataTable(list);
+    }
+
+    /** 合同报表汇总表（按供应商） */
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list') or @ss.hasPermi('caigou:contract:report')")
+    @GetMapping("/report/summary")
+    public TableDataInfo reportSummary(PurchaseContract query) {
+        startPage();
+        List<PurchaseContract> list = purchaseContractService.selectReportSummaryList(query);
+        return getDataTable(list);
+    }
+
     @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
     @Log(title = "采购合同", businessType = BusinessType.INSERT)
     @PostMapping
@@ -54,7 +73,7 @@ public class PurchaseContractController extends BaseController {
         return toAjax(purchaseContractService.updatePurchaseContract(bill));
     }
 
-    /** 上传合同 PDF：前端先调 /common/upload，再把路径落到合同 */
+    /** 上传合同 PDF：前端先调 /common/upload，再把路径落到合同（追加到 pdf_files） */
     @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
     @Log(title = "采购合同PDF", businessType = BusinessType.UPDATE)
     @PutMapping("/pdf")
@@ -62,7 +81,26 @@ public class PurchaseContractController extends BaseController {
         Long id = params == null || params.get("id") == null ? null : Long.valueOf(String.valueOf(params.get("id")));
         String pdfFileName = params == null || params.get("pdfFileName") == null ? null : String.valueOf(params.get("pdfFileName"));
         String pdfFilePath = params == null || params.get("pdfFilePath") == null ? null : String.valueOf(params.get("pdfFilePath"));
-        return toAjax(purchaseContractService.updateContractPdf(id, pdfFileName, pdfFilePath));
+        int rows = purchaseContractService.updateContractPdf(id, pdfFileName, pdfFilePath);
+        if (rows <= 0) {
+            return error("保存合同 PDF 失败");
+        }
+        // 返回最新单据（含 pdf_files），便于前端左侧附件列表同步
+        return success(purchaseContractService.selectPurchaseContractById(id));
+    }
+
+    /** 删除合同单个 PDF 附件 */
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
+    @Log(title = "采购合同PDF删除", businessType = BusinessType.UPDATE)
+    @DeleteMapping("/pdf")
+    public AjaxResult removePdf(@RequestBody Map<String, Object> params) {
+        Long id = params == null || params.get("id") == null ? null : Long.valueOf(String.valueOf(params.get("id")));
+        String pdfFilePath = params == null || params.get("pdfFilePath") == null ? null : String.valueOf(params.get("pdfFilePath"));
+        int rows = purchaseContractService.removeContractPdf(id, pdfFilePath);
+        if (rows <= 0) {
+            return error("删除合同 PDF 失败");
+        }
+        return success(purchaseContractService.selectPurchaseContractById(id));
     }
 
     @PreAuthorize("@ss.hasPermi('caigou:contract:list')")
@@ -79,7 +117,7 @@ public class PurchaseContractController extends BaseController {
         return toAjax(purchaseContractService.auditPurchaseContractByIds(parseIds(params)));
     }
 
-    @PreAuthorize("@ss.hasPermi('caigou:contract:list') or @ss.hasPermi('caigou:contract:audit')")
+    @PreAuthorize("@ss.hasPermi('caigou:contract:list') or @ss.hasPermi('caigou:contract:audit') or @ss.hasPermi('caigou:contract:report')")
     @GetMapping("/{id}")
     public AjaxResult getInfo(@PathVariable("id") Long id) {
         return success(purchaseContractService.selectPurchaseContractById(id));

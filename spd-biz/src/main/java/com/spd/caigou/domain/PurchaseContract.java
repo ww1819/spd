@@ -60,11 +60,14 @@ public class PurchaseContract extends BaseEntity {
     /** 社会统一代码 */
     private String socialCreditCode;
 
-    /** 合同 PDF 原始文件名 */
+    /** 合同 PDF 原始文件名（最近一次） */
     private String pdfFileName;
 
-    /** 合同 PDF 存储路径（/profile/...） */
+    /** 合同 PDF 存储路径（最近一次，/profile/...） */
     private String pdfFilePath;
+
+    /** 合同 PDF 附件列表 JSON：[{fileName,filePath}] */
+    private String pdfFiles;
 
     /** 0未提交 1未审核 2已审核 */
     private String billStatus;
@@ -91,6 +94,12 @@ public class PurchaseContract extends BaseEntity {
     private String beginDate;
 
     private String endDate;
+
+    /** 报表查询：产品名称 */
+    private String materialName;
+
+    /** 报表查询：供应商关键字 */
+    private String supplierKeyword;
 
     /** 合同明细 */
     private List<PurchaseContractEntry> entryList;
@@ -239,6 +248,14 @@ public class PurchaseContract extends BaseEntity {
         this.pdfFilePath = pdfFilePath;
     }
 
+    public String getPdfFiles() {
+        return pdfFiles;
+    }
+
+    public void setPdfFiles(String pdfFiles) {
+        this.pdfFiles = pdfFiles;
+    }
+
     public String getBillStatus() {
         return billStatus;
     }
@@ -325,6 +342,22 @@ public class PurchaseContract extends BaseEntity {
 
     public void setEndDate(String endDate) {
         this.endDate = endDate;
+    }
+
+    public String getMaterialName() {
+        return materialName;
+    }
+
+    public void setMaterialName(String materialName) {
+        this.materialName = materialName;
+    }
+
+    public String getSupplierKeyword() {
+        return supplierKeyword;
+    }
+
+    public void setSupplierKeyword(String supplierKeyword) {
+        this.supplierKeyword = supplierKeyword;
     }
 
     public List<PurchaseContractEntry> getEntryList() {

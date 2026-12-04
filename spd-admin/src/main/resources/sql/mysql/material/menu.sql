@@ -8739,6 +8739,45 @@ SET parent_id = @contract_dir,
 WHERE menu_id = @contract_audit;
 /
 
+-- 2.1) 合同报表查询
+SET @contract_report := 3996;
+/
+
+INSERT INTO sys_menu (
+  menu_id, menu_name, parent_id, order_num, path, component, query,
+  is_frame, is_cache, menu_type, visible, status, perms, icon,
+  create_by, create_time, update_by, update_time, remark,
+  is_platform, default_open_to_customer
+)
+SELECT
+  @contract_report, '合同报表查询', @contract_dir, 3, 'purchaseContractReport', 'caigou/contract/report/index', NULL,
+  1, 0, 'C', '0', '0', 'caigou:contract:report', 'chart',
+  'admin', NOW(), '1', NOW(), '采购合同报表查询',
+  '0', '1'
+FROM DUAL
+WHERE @purchase_root IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = @contract_report);
+/
+
+UPDATE sys_menu
+SET parent_id = @contract_dir,
+    order_num = 3,
+    menu_name = '合同报表查询',
+    path = 'purchaseContractReport',
+    component = 'caigou/contract/report/index',
+    menu_type = 'C',
+    perms = 'caigou:contract:report',
+    visible = '0',
+    status = '0',
+    is_platform = '0',
+    default_open_to_customer = '1',
+    icon = IFNULL(NULLIF(icon, ''), 'chart'),
+    remark = '采购合同报表查询',
+    update_by = '1',
+    update_time = NOW()
+WHERE menu_id = @contract_report;
+/
+
 -- 3) 角色：有调价管理或采购根权限的补合同菜单
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT DISTINCT rm.role_id, @contract_dir
@@ -8752,6 +8791,7 @@ FROM sys_role_menu rm
 CROSS JOIN (
   SELECT @contract_apply AS menu_id
   UNION ALL SELECT @contract_audit
+  UNION ALL SELECT @contract_report
 ) m
 WHERE rm.menu_id IN (@price_adjust_dir, @contract_dir, @purchase_root, 3980, 3981, 3982);
 /
@@ -8764,6 +8804,7 @@ CROSS JOIN (
   SELECT @contract_dir AS menu_id
   UNION ALL SELECT @contract_apply
   UNION ALL SELECT @contract_audit
+  UNION ALL SELECT @contract_report
 ) t
 WHERE NOT EXISTS (
   SELECT 1 FROM hc_customer_menu h
@@ -8779,6 +8820,7 @@ CROSS JOIN (
   SELECT @contract_dir AS menu_id
   UNION ALL SELECT @contract_apply
   UNION ALL SELECT @contract_audit
+  UNION ALL SELECT @contract_report
 ) t
 WHERE um.menu_id IN (@price_adjust_dir, @contract_dir, @purchase_root, 3980, 3981, 3982);
 /

@@ -6290,3 +6290,5 @@ CALL add_table_column('purchase_contract', 'pdf_file_name', 'varchar(255)', 'con
 /
 CALL add_table_column('purchase_contract', 'pdf_file_path', 'varchar(500)', 'contract pdf path', NULL);
 /
+CALL add_table_column('purchase_contract', 'pdf_files', 'text', 'contract pdf files json', NULL);
+/

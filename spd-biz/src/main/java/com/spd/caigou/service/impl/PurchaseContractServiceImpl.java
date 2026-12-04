@@ -1,7 +1,11 @@
 package com.spd.caigou.service.impl;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONArray;
+import com.alibaba.fastjson2.JSONObject;
 import com.spd.caigou.domain.PurchaseContract;
 import com.spd.caigou.domain.PurchaseContractEntry;
+import com.spd.caigou.domain.PurchaseContractReportDetail;
 import com.spd.caigou.mapper.PurchaseContractMapper;
 import com.spd.caigou.service.IPurchaseContractService;
 import com.spd.common.core.domain.model.LoginUser;
@@ -52,6 +56,24 @@ public class PurchaseContractServiceImpl implements IPurchaseContractService {
             query.setTenantId(SecurityUtils.getCustomerId());
         }
         return purchaseContractMapper.selectPurchaseContractList(query);
+    }
+
+    @Override
+    public List<PurchaseContractReportDetail> selectReportDetailList(PurchaseContract query) {
+        if (query != null && StringUtils.isEmpty(query.getTenantId())
+            && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            query.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return purchaseContractMapper.selectReportDetailList(query);
+    }
+
+    @Override
+    public List<PurchaseContract> selectReportSummaryList(PurchaseContract query) {
+        if (query != null && StringUtils.isEmpty(query.getTenantId())
+            && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            query.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return purchaseContractMapper.selectReportSummaryList(query);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -119,7 +141,8 @@ public class PurchaseContractServiceImpl implements IPurchaseContractService {
         bill.setUpdateBy(uid);
         bill.setUpdateByName(nick);
         bill.setUpdateTime(now);
-        bill.setBillStatus(existing.getBillStatus());
+        // 修改保存后回到未提交，需重新提交审核
+        bill.setBillStatus("0");
         bill.setBillNo(existing.getBillNo());
         int rows = purchaseContractMapper.updatePurchaseContract(bill);
         purchaseContractMapper.deleteEntryByParentId(bill.getId(), uid);
@@ -146,14 +169,114 @@ public class PurchaseContractServiceImpl implements IPurchaseContractService {
             throw new ServiceException("合同不存在");
         }
         SecurityUtils.ensureTenantAccess(existing.getTenantId());
+        if (!"0".equals(String.valueOf(existing.getBillStatus()))) {
+            throw new ServiceException("仅未提交状态可上传合同 PDF：" + existing.getBillNo());
+        }
+        String name = StringUtils.isEmpty(pdfFileName) ? "contract.pdf" : pdfFileName.trim();
+        String path = pdfFilePath.trim();
+        JSONArray files = parsePdfFiles(existing);
+        boolean existsPath = false;
+        for (int i = 0; i < files.size(); i++) {
+            JSONObject item = files.getJSONObject(i);
+            if (item != null && path.equals(item.getString("filePath"))) {
+                existsPath = true;
+                item.put("fileName", name);
+                break;
+            }
+        }
+        if (!existsPath) {
+            JSONObject item = new JSONObject();
+            item.put("fileName", name);
+            item.put("filePath", path);
+            files.add(item);
+        }
         PurchaseContract upd = new PurchaseContract();
         upd.setId(id);
-        upd.setPdfFileName(StringUtils.isEmpty(pdfFileName) ? "contract.pdf" : pdfFileName.trim());
-        upd.setPdfFilePath(pdfFilePath.trim());
+        upd.setPdfFileName(name);
+        upd.setPdfFilePath(path);
+        upd.setPdfFiles(files.toJSONString());
         upd.setUpdateBy(SecurityUtils.getUserIdStr());
         upd.setUpdateByName(currentNickName());
         upd.setUpdateTime(DateUtils.getNowDate());
         return purchaseContractMapper.updateContractPdf(upd);
+    }
+
+    @Override
+    public int removeContractPdf(Long id, String pdfFilePath) {
+        if (id == null) {
+            throw new ServiceException("合同不存在");
+        }
+        if (StringUtils.isEmpty(pdfFilePath)) {
+            throw new ServiceException("请指定要删除的 PDF 文件");
+        }
+        PurchaseContract existing = purchaseContractMapper.selectPurchaseContractById(id);
+        if (existing == null) {
+            throw new ServiceException("合同不存在");
+        }
+        SecurityUtils.ensureTenantAccess(existing.getTenantId());
+        if (!"0".equals(String.valueOf(existing.getBillStatus()))) {
+            throw new ServiceException("仅未提交状态可删除合同 PDF：" + existing.getBillNo());
+        }
+        String path = pdfFilePath.trim();
+        JSONArray files = parsePdfFiles(existing);
+        JSONArray next = new JSONArray();
+        boolean removed = false;
+        for (int i = 0; i < files.size(); i++) {
+            JSONObject item = files.getJSONObject(i);
+            if (item == null) {
+                continue;
+            }
+            String itemPath = item.getString("filePath");
+            if (!removed && path.equals(itemPath)) {
+                removed = true;
+                continue;
+            }
+            next.add(item);
+        }
+        if (!removed) {
+            throw new ServiceException("未找到要删除的 PDF 附件");
+        }
+        PurchaseContract upd = new PurchaseContract();
+        upd.setId(id);
+        if (next.isEmpty()) {
+            upd.setPdfFileName("");
+            upd.setPdfFilePath("");
+            upd.setPdfFiles("[]");
+        } else {
+            JSONObject last = next.getJSONObject(next.size() - 1);
+            upd.setPdfFileName(last == null || StringUtils.isEmpty(last.getString("fileName"))
+                ? "contract.pdf" : last.getString("fileName"));
+            upd.setPdfFilePath(last == null ? "" : last.getString("filePath"));
+            upd.setPdfFiles(next.toJSONString());
+        }
+        upd.setUpdateBy(SecurityUtils.getUserIdStr());
+        upd.setUpdateByName(currentNickName());
+        upd.setUpdateTime(DateUtils.getNowDate());
+        return purchaseContractMapper.updateContractPdf(upd);
+    }
+
+    private JSONArray parsePdfFiles(PurchaseContract bill) {
+        JSONArray files = new JSONArray();
+        if (bill == null) {
+            return files;
+        }
+        if (StringUtils.isNotEmpty(bill.getPdfFiles())) {
+            try {
+                JSONArray arr = JSON.parseArray(bill.getPdfFiles());
+                if (arr != null) {
+                    files = arr;
+                }
+            } catch (Exception ignored) {
+                // ignore broken json, rebuild from single fields
+            }
+        }
+        if (files.isEmpty() && StringUtils.isNotEmpty(bill.getPdfFilePath())) {
+            JSONObject item = new JSONObject();
+            item.put("fileName", StringUtils.isEmpty(bill.getPdfFileName()) ? "contract.pdf" : bill.getPdfFileName());
+            item.put("filePath", bill.getPdfFilePath());
+            files.add(item);
+        }
+        return files;
     }
 
     @Transactional(rollbackFor = Exception.class)

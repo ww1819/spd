@@ -5,3 +5,5 @@ CALL add_table_column('purchase_contract', 'pdf_file_name', 'varchar(255)', '合
 /
 CALL add_table_column('purchase_contract', 'pdf_file_path', 'varchar(500)', '合同PDF存储路径', NULL);
 /
+CALL add_table_column('purchase_contract', 'pdf_files', 'text', '合同PDF附件列表JSON', NULL);
+/

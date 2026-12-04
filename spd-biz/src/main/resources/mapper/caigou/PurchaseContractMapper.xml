@@ -22,6 +22,7 @@
         <result property="socialCreditCode" column="social_credit_code"/>
         <result property="pdfFileName" column="pdf_file_name"/>
         <result property="pdfFilePath" column="pdf_file_path"/>
+        <result property="pdfFiles" column="pdf_files"/>
         <result property="billStatus" column="bill_status"/>
         <result property="auditBy" column="audit_by"/>
         <result property="auditByName" column="audit_by_name"/>
@@ -68,7 +69,7 @@
                a.supplier_id, s.name as supplier_name,
                a.bill_date, a.contract_start_date, a.contract_end_date, a.bid_no,
                a.contact_name, a.contact_phone, a.company_address, a.social_credit_code,
-               a.pdf_file_name, a.pdf_file_path, a.bill_status,
+               a.pdf_file_name, a.pdf_file_path, a.pdf_files, a.bill_status,
                a.audit_by, a.audit_date, a.remark, a.del_flag, a.tenant_id,
                a.create_by, a.create_time, a.update_by, a.update_time,
                coalesce(nullif(trim(a.create_by_name), ''), nullif(trim(cu.nick_name), ''), cu.user_name) as create_by_name,
@@ -152,13 +153,13 @@
         insert into purchase_contract (
             bill_no, contract_type, contract_no, contract_name, contract_amt, supplier_id, bill_date,
             contract_start_date, contract_end_date, bid_no, contact_name, contact_phone,
-            company_address, social_credit_code, pdf_file_name, pdf_file_path, bill_status,
+            company_address, social_credit_code, pdf_file_name, pdf_file_path, pdf_files, bill_status,
             audit_by, audit_by_name, audit_date, remark, del_flag,
             tenant_id, create_by, create_by_name, create_time, update_by, update_by_name, update_time
         ) values (
             #{billNo}, #{contractType}, #{contractNo}, #{contractName}, #{contractAmt}, #{supplierId}, #{billDate},
             #{contractStartDate}, #{contractEndDate}, #{bidNo}, #{contactName}, #{contactPhone},
-            #{companyAddress}, #{socialCreditCode}, #{pdfFileName}, #{pdfFilePath}, #{billStatus},
+            #{companyAddress}, #{socialCreditCode}, #{pdfFileName}, #{pdfFilePath}, #{pdfFiles}, #{billStatus},
             #{auditBy}, #{auditByName}, #{auditDate}, #{remark}, #{delFlag},
             #{scopedTenantId}, #{createBy}, #{createByName}, #{createTime},
             #{updateBy}, #{updateByName}, #{updateTime}
@@ -184,6 +185,7 @@
             <if test="socialCreditCode != null">social_credit_code = #{socialCreditCode},</if>
             <if test="pdfFileName != null">pdf_file_name = #{pdfFileName},</if>
             <if test="pdfFilePath != null">pdf_file_path = #{pdfFilePath},</if>
+            <if test="pdfFiles != null">pdf_files = #{pdfFiles},</if>
             <if test="billStatus != null">bill_status = #{billStatus},</if>
             <if test="remark != null">remark = #{remark},</if>
             <if test="updateBy != null">update_by = #{updateBy},</if>
@@ -200,6 +202,7 @@
         update purchase_contract
         set pdf_file_name = #{pdfFileName},
             pdf_file_path = #{pdfFilePath},
+            pdf_files = #{pdfFiles},
             update_by = #{updateBy},
             update_by_name = #{updateByName},
             update_time = #{updateTime}
@@ -224,6 +227,191 @@
           and tenant_id = #{scopedTenantId}
           and (del_flag = '0' or del_flag is null)
     </update>
+
+    <resultMap type="com.spd.caigou.domain.PurchaseContractReportDetail" id="PurchaseContractReportDetailResult">
+        <id     property="id" column="id"/>
+        <result property="contractId" column="contract_id"/>
+        <result property="billNo" column="bill_no"/>
+        <result property="contractNo" column="contract_no"/>
+        <result property="contractName" column="contract_name"/>
+        <result property="contractAmt" column="contract_amt"/>
+        <result property="contractStartDate" column="contract_start_date"/>
+        <result property="contractEndDate" column="contract_end_date"/>
+        <result property="materialId" column="material_id"/>
+        <result property="materialCode" column="material_code"/>
+        <result property="materialName" column="material_name"/>
+        <result property="speci" column="speci"/>
+        <result property="model" column="model"/>
+        <result property="unitName" column="unit_name"/>
+        <result property="unitPrice" column="unit_price"/>
+        <result property="regNo" column="reg_no"/>
+        <result property="manufacturer" column="manufacturer"/>
+        <result property="supplierId" column="supplier_id"/>
+        <result property="supplierName" column="supplier_name"/>
+        <result property="createByName" column="create_by_name"/>
+        <result property="billDate" column="bill_date"/>
+        <result property="auditByName" column="audit_by_name"/>
+        <result property="auditDate" column="audit_date"/>
+        <result property="billStatus" column="bill_status"/>
+        <result property="pdfFileName" column="pdf_file_name"/>
+        <result property="pdfFilePath" column="pdf_file_path"/>
+        <result property="pdfFiles" column="pdf_files"/>
+    </resultMap>
+
+    <sql id="reportWhere">
+        (a.del_flag = '0' or a.del_flag is null)
+        and (e.del_flag = '0' or e.del_flag is null)
+        and a.tenant_id = #{scopedTenantId}
+        and e.tenant_id = #{scopedTenantId}
+        <if test="billNo != null and billNo != ''">
+            and a.bill_no like concat('%', #{billNo}, '%')
+        </if>
+        <if test="contractNo != null and contractNo != ''">
+            and a.contract_no like concat('%', #{contractNo}, '%')
+        </if>
+        <if test="contractName != null and contractName != ''">
+            and a.contract_name like concat('%', #{contractName}, '%')
+        </if>
+        <if test="supplierId != null">
+            and a.supplier_id = #{supplierId}
+        </if>
+        <if test="supplierKeyword != null and supplierKeyword != ''">
+            and s.name like concat('%', #{supplierKeyword}, '%')
+        </if>
+        <if test="materialName != null and materialName != ''">
+            and e.material_name like concat('%', #{materialName}, '%')
+        </if>
+        <if test="billStatus != null and billStatus != ''">
+            and a.bill_status = #{billStatus}
+        </if>
+        <if test="beginDate != null and beginDate != ''">
+            <choose>
+                <when test="dateQueryType != null and dateQueryType == 'audit'">
+                    and a.audit_date is not null
+                    and date_format(a.audit_date, '%Y%m%d') &gt;= date_format(#{beginDate}, '%Y%m%d')
+                </when>
+                <otherwise>
+                    and a.bill_date is not null
+                    and date_format(a.bill_date, '%Y%m%d') &gt;= date_format(#{beginDate}, '%Y%m%d')
+                </otherwise>
+            </choose>
+        </if>
+        <if test="endDate != null and endDate != ''">
+            <choose>
+                <when test="dateQueryType != null and dateQueryType == 'audit'">
+                    and a.audit_date is not null
+                    and date_format(a.audit_date, '%Y%m%d') &lt;= date_format(#{endDate}, '%Y%m%d')
+                </when>
+                <otherwise>
+                    and a.bill_date is not null
+                    and date_format(a.bill_date, '%Y%m%d') &lt;= date_format(#{endDate}, '%Y%m%d')
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <select id="selectReportDetailList" parameterType="com.spd.caigou.domain.PurchaseContract"
+            resultMap="PurchaseContractReportDetailResult">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        select e.id,
+               a.id as contract_id,
+               a.bill_no,
+               a.contract_no,
+               a.contract_name,
+               a.contract_amt,
+               a.contract_start_date,
+               a.contract_end_date,
+               e.material_id,
+               e.material_code,
+               e.material_name,
+               e.speci,
+               e.model,
+               e.unit_name,
+               e.unit_price,
+               e.reg_no,
+               e.manufacturer,
+               a.supplier_id,
+               s.name as supplier_name,
+               coalesce(nullif(trim(a.create_by_name), ''), nullif(trim(cu.nick_name), ''), cu.user_name) as create_by_name,
+               a.bill_date,
+               coalesce(nullif(trim(a.audit_by_name), ''), nullif(trim(au.nick_name), ''), au.user_name) as audit_by_name,
+               a.audit_date,
+               a.bill_status,
+               a.pdf_file_name,
+               a.pdf_file_path,
+               a.pdf_files
+        from purchase_contract_entry e
+        inner join purchase_contract a on e.parent_id = a.id
+        left join fd_supplier s on a.supplier_id = s.id
+        left join sys_user cu on cu.user_id = (
+            case when a.create_by regexp '^[0-9]+$' then cast(a.create_by as unsigned) else null end
+        )
+        left join sys_user au on au.user_id = (
+            case when a.audit_by regexp '^[0-9]+$' then cast(a.audit_by as unsigned) else null end
+        )
+        <where>
+            <include refid="reportWhere"/>
+        </where>
+        order by a.bill_date desc, a.id desc, e.line_no asc, e.id asc
+    </select>
+
+    <select id="selectReportSummaryList" parameterType="com.spd.caigou.domain.PurchaseContract"
+            resultMap="PurchaseContractResult">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
+        select a.supplier_id,
+               s.name as supplier_name,
+               sum(a.contract_amt) as contract_amt
+        from purchase_contract a
+        left join fd_supplier s on a.supplier_id = s.id
+        <where>
+            (a.del_flag = '0' or a.del_flag is null)
+            and a.tenant_id = #{scopedTenantId}
+            <if test="billNo != null and billNo != ''">
+                and a.bill_no like concat('%', #{billNo}, '%')
+            </if>
+            <if test="contractNo != null and contractNo != ''">
+                and a.contract_no like concat('%', #{contractNo}, '%')
+            </if>
+            <if test="contractName != null and contractName != ''">
+                and a.contract_name like concat('%', #{contractName}, '%')
+            </if>
+            <if test="supplierId != null">
+                and a.supplier_id = #{supplierId}
+            </if>
+            <if test="supplierKeyword != null and supplierKeyword != ''">
+                and s.name like concat('%', #{supplierKeyword}, '%')
+            </if>
+            <if test="billStatus != null and billStatus != ''">
+                and a.bill_status = #{billStatus}
+            </if>
+            <if test="beginDate != null and beginDate != ''">
+                <choose>
+                    <when test="dateQueryType != null and dateQueryType == 'audit'">
+                        and a.audit_date is not null
+                        and date_format(a.audit_date, '%Y%m%d') &gt;= date_format(#{beginDate}, '%Y%m%d')
+                    </when>
+                    <otherwise>
+                        and a.bill_date is not null
+                        and date_format(a.bill_date, '%Y%m%d') &gt;= date_format(#{beginDate}, '%Y%m%d')
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="endDate != null and endDate != ''">
+                <choose>
+                    <when test="dateQueryType != null and dateQueryType == 'audit'">
+                        and a.audit_date is not null
+                        and date_format(a.audit_date, '%Y%m%d') &lt;= date_format(#{endDate}, '%Y%m%d')
+                    </when>
+                    <otherwise>
+                        and a.bill_date is not null
+                        and date_format(a.bill_date, '%Y%m%d') &lt;= date_format(#{endDate}, '%Y%m%d')
+                    </otherwise>
+                </choose>
+            </if>
+        </where>
+        group by a.supplier_id, s.name
+        order by sum(a.contract_amt) desc, s.name asc
+    </select>
 
     <select id="selectEntryListByParentId" parameterType="Long" resultMap="PurchaseContractEntryResult">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()"/>
