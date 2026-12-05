@@ -1,10 +1,19 @@
 package com.spd.foundation.controller;
 
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import javax.servlet.http.HttpServletResponse;
+import org.apache.commons.io.IOUtils;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -952,14 +961,53 @@ public class FdMaterialController extends BaseController
         util.importTemplateExcel(response, "耗材数据");
     }
 
-    /** 耗材档案新增导入模板（不含 SPD 主键；含数据校验结果列供回填） */
+    /** 耗材档案新增导入模板 V2.1（静态样式文件） */
+    private static final String MATERIAL_IMPORT_ADD_TEMPLATE = "excel/material_import_add_template.xlsx";
+    /** V2.1：第 1–2 行为标题/分组，第 3 行为列名 */
+    private static final int MATERIAL_IMPORT_ADD_TITLE_NUM = 2;
+
+    /** 耗材档案新增导入模板（医疗物资耗材基础字典导入模板V2.1；下载时清除单元格输入限制） */
     @PreAuthorize("@ss.hasPermi('foundation:material:import')")
     @PostMapping("/importAddTemplate")
     public void importAddTemplate(HttpServletResponse response) throws Exception
     {
-        ExcelUtil<MaterialImportAddDto> util = new ExcelUtil<>(MaterialImportAddDto.class);
+        ClassPathResource res = new ClassPathResource(MATERIAL_IMPORT_ADD_TEMPLATE);
+        if (!res.exists())
+        {
+            throw new FileNotFoundException("classpath:" + MATERIAL_IMPORT_ADD_TEMPLATE);
+        }
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         FileUtils.setAttachmentResponseHeader(response, "耗材档案新增导入模板.xlsx");
-        util.importTemplateExcel(response, "耗材档案新增导入");
+        try (InputStream in = res.getInputStream();
+             Workbook wb = WorkbookFactory.create(in);
+             ByteArrayOutputStream bos = new ByteArrayOutputStream())
+        {
+            clearWorkbookDataValidations(wb);
+            wb.write(bos);
+            response.getOutputStream().write(bos.toByteArray());
+            response.flushBuffer();
+        }
+    }
+
+    /** 去掉模板中的数据验证/输入限制，避免填写时报「不符合限制条件」 */
+    private static void clearWorkbookDataValidations(Workbook wb)
+    {
+        if (wb == null)
+        {
+            return;
+        }
+        for (int i = 0; i < wb.getNumberOfSheets(); i++)
+        {
+            Sheet sheet = wb.getSheetAt(i);
+            if (sheet instanceof XSSFSheet)
+            {
+                XSSFSheet xssf = (XSSFSheet) sheet;
+                if (xssf.getCTWorksheet() != null && xssf.getCTWorksheet().isSetDataValidations())
+                {
+                    xssf.getCTWorksheet().unsetDataValidations();
+                }
+            }
+        }
     }
 
     /** 耗材档案更新导入模板（带当前查询或勾选档案数据；档案ID列隐藏） */
@@ -992,7 +1040,7 @@ public class FdMaterialController extends BaseController
     {
         ZqTcmMasterDataGuard.assertManualCreateAllowed();
         ExcelUtil<MaterialImportAddDto> util = new ExcelUtil<>(MaterialImportAddDto.class);
-        List<MaterialImportAddDto> list = util.importExcel(file.getInputStream());
+        List<MaterialImportAddDto> list = util.importExcel(file.getInputStream(), MATERIAL_IMPORT_ADD_TITLE_NUM);
         Map<String, Object> data = fdMaterialService.validateMaterialImportAdd(list);
         if (!Boolean.TRUE.equals(data.get("valid")))
         {
@@ -1024,7 +1072,7 @@ public class FdMaterialController extends BaseController
     {
         ZqTcmMasterDataGuard.assertManualCreateAllowed();
         ExcelUtil<MaterialImportAddDto> util = new ExcelUtil<>(MaterialImportAddDto.class);
-        List<MaterialImportAddDto> list = util.importExcel(file.getInputStream());
+        List<MaterialImportAddDto> list = util.importExcel(file.getInputStream(), MATERIAL_IMPORT_ADD_TITLE_NUM);
         String operName = getUserIdStr();
         String message = fdMaterialService.importMaterialImportAdd(list, operName, confirm);
         return AjaxResult.success(message, ExcelUtil.buildImportCommitSummaryMap(list != null ? list.size() : 0));

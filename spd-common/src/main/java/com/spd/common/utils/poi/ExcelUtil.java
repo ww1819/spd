@@ -291,14 +291,15 @@ public class ExcelUtil<T>
                 Field field = (Field) os[0];
                 Excel attr = (Excel) os[1];
                 String header = attr.name();
-                if (StringUtils.isEmpty(header))
+                if (StringUtils.isEmpty(header) || !attr.isExport())
                 {
+                    // isExport=false：仅内部解析用，不进预览表头（避免与模板列名不一致）
                     continue;
                 }
                 Object cellVal = "";
                 try
                 {
-                    if (vo != null && attr.isExport())
+                    if (vo != null)
                     {
                         Object value = getTargetValue(vo, field, attr);
                         cellVal = formatAttributeForPreview(value, attr);
@@ -1284,7 +1285,11 @@ public class ExcelUtil<T>
             int firstCol, int endCol)
     {
         DataValidationHelper helper = sheet.getDataValidationHelper();
-        DataValidationConstraint constraint = textlist.length > 0 ? helper.createExplicitListConstraint(textlist) : helper.createCustomConstraint("DD1");
+        // 仅有 prompt、无下拉时：用恒真公式，且关闭错误框，避免「不符合限制条件」拦死输入（旧 DD1 写法有问题）
+        boolean listOnly = textlist != null && textlist.length > 0;
+        DataValidationConstraint constraint = listOnly
+            ? helper.createExplicitListConstraint(textlist)
+            : helper.createCustomConstraint("TRUE");
         CellRangeAddressList regions = new CellRangeAddressList(firstRow, endRow, firstCol, endCol);
         DataValidation dataValidation = helper.createValidation(constraint, regions);
         if (StringUtils.isNotEmpty(promptContent))
@@ -1297,11 +1302,12 @@ public class ExcelUtil<T>
         if (dataValidation instanceof XSSFDataValidation)
         {
             dataValidation.setSuppressDropDownArrow(true);
-            dataValidation.setShowErrorBox(true);
+            dataValidation.setShowErrorBox(listOnly);
         }
         else
         {
             dataValidation.setSuppressDropDownArrow(false);
+            dataValidation.setShowErrorBox(listOnly);
         }
         sheet.addValidationData(dataValidation);
     }
