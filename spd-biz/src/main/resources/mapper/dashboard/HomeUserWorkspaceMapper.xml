@@ -246,4 +246,35 @@
           and (m.del_flag is null or m.del_flag != 1)
           and (m.is_use is null or m.is_use = '' or m.is_use != '2')
     </select>
+
+    <select id="countActiveSuppliers" resultType="long">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select count(1)
+        from fd_supplier
+        where del_flag != 1
+          and tenant_id = #{scopedTenantId}
+          and (supplier_status is null or supplier_status = '' or supplier_status = '1')
+    </select>
+
+    <select id="countSupplyCatalogMaterials" resultType="long">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select count(1)
+        from fd_material
+        where (del_flag is null or del_flag != 1)
+          and tenant_id = #{scopedTenantId}
+          and (is_use is null or is_use = '' or is_use != '2')
+    </select>
+
+    <select id="sumMonthPurchaseInboundAmt" resultType="java.math.BigDecimal">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select coalesce(sum(ifnull(b.amt, ifnull(b.qty, 0) * ifnull(ifnull(b.unit_price, b.price), 0))), 0)
+        from stk_io_bill stk
+        left join stk_io_bill_entry b on b.paren_id = stk.id and (b.del_flag is null or b.del_flag != 1)
+        where (stk.del_flag = 0 or stk.del_flag is null)
+          and stk.tenant_id = #{scopedTenantId}
+          and stk.bill_status = 2
+          and stk.bill_type = 101
+          and coalesce(stk.audit_date, stk.bill_date) &gt;= #{beginDate}
+          and coalesce(stk.audit_date, stk.bill_date) &lt;= #{endDate}
+    </select>
 </mapper>

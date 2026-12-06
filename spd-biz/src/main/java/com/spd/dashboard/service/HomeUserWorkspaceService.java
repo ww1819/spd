@@ -432,6 +432,53 @@ public class HomeUserWorkspaceService
         return "simple";
     }
 
+    /**
+     * 首页顶部：供应商家数、供应目录种数、当月采购入库金额（元）。
+     */
+    public Map<String, Object> foundationOverviewStats()
+    {
+        Map<String, Object> body = new HashMap<String, Object>(8);
+        long supplierCount = 0L;
+        long catalogCount = 0L;
+        BigDecimal purchaseAmt = BigDecimal.ZERO;
+        try
+        {
+            supplierCount = homeUserWorkspaceMapper.countActiveSuppliers();
+        }
+        catch (Exception ignored)
+        {
+            supplierCount = 0L;
+        }
+        try
+        {
+            catalogCount = homeUserWorkspaceMapper.countSupplyCatalogMaterials();
+        }
+        catch (Exception ignored)
+        {
+            catalogCount = 0L;
+        }
+        try
+        {
+            LocalDate first = LocalDate.now().withDayOfMonth(1);
+            LocalDate last = LocalDate.now();
+            Date begin = Date.from(first.atStartOfDay(ZoneId.systemDefault()).toInstant());
+            Date end = Date.from(last.atTime(23, 59, 59).atZone(ZoneId.systemDefault()).toInstant());
+            BigDecimal amt = homeUserWorkspaceMapper.sumMonthPurchaseInboundAmt(begin, end);
+            if (amt != null)
+            {
+                purchaseAmt = amt;
+            }
+        }
+        catch (Exception ignored)
+        {
+            purchaseAmt = BigDecimal.ZERO;
+        }
+        body.put("supplierCount", Long.valueOf(supplierCount));
+        body.put("catalogCount", Long.valueOf(catalogCount));
+        body.put("purchaseAmt", purchaseAmt);
+        return body;
+    }
+
     private static String normalizePath(String rawPath)
     {
         if (StringUtils.isEmpty(rawPath))

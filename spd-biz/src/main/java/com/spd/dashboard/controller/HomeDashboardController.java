@@ -510,6 +510,22 @@ public class HomeDashboardController extends BaseController
         body.put("applyCount", applySum != null ? applySum : BigDecimal.ZERO);
         body.put("purchaseCount", purchaseSum != null ? purchaseSum : BigDecimal.ZERO);
         body.put("inventoryQty", tableTotalQty(invTotal));
+        try
+        {
+            Map<String, Object> overview = homeUserWorkspaceService.foundationOverviewStats();
+            if (overview != null)
+            {
+                body.put("supplierCount", overview.get("supplierCount"));
+                body.put("catalogCount", overview.get("catalogCount"));
+                body.put("purchaseAmt", overview.get("purchaseAmt"));
+            }
+        }
+        catch (Exception ignored)
+        {
+            body.put("supplierCount", Long.valueOf(0L));
+            body.put("catalogCount", Long.valueOf(0L));
+            body.put("purchaseAmt", BigDecimal.ZERO);
+        }
         return success(body);
     }
 

@@ -60,4 +60,13 @@ public interface HomeUserWorkspaceMapper
 
     /** 库房首页：库区超储（定数上限）物资行数 */
     long countOverstockMaterial();
+
+    /** 首页：启用中供应商家数 */
+    long countActiveSuppliers();
+
+    /** 首页：供应目录（耗材档案）种数 */
+    long countSupplyCatalogMaterials();
+
+    /** 首页：当月已审采购入库金额（元） */
+    BigDecimal sumMonthPurchaseInboundAmt(@Param("beginDate") Date beginDate, @Param("endDate") Date endDate);
 }
