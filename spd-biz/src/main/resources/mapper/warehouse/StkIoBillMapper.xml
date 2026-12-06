@@ -3258,6 +3258,621 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ) t
     </select>
 
+    <!-- 全院入库统计：入退货(101/301)公共过滤 -->
+    <sql id="hospitalInboundBillWhere">
+        and (stk.del_flag = 0 or stk.del_flag is null)
+        and stk.tenant_id = #{scopedTenantId}
+        and stk.bill_status = 2
+        <if test="beginDate != null"> and stk.bill_date &gt;= #{beginDate}</if>
+        <if test="endDate != null"> and stk.bill_date &lt;= #{endDate}</if>
+        <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+        <if test="supplerId != null">
+            AND (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ) = #{supplerId}
+        </if>
+        <if test="supplierKeyword != null and supplierKeyword != ''">
+            AND (
+                COALESCE(s.name, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(s.code, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(s.referred_code, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <sql id="hospitalInboundLinePrice">
+        IFNULL(IFNULL(b.unit_price, b.price), 0)
+    </sql>
+
+    <sql id="hospitalInboundLineAmt">
+        IFNULL(b.amt, IFNULL(b.qty, 0) * <include refid="hospitalInboundLinePrice"/>)
+    </sql>
+
+    <!-- 全院入库统计-采购明细 -->
+    <select id="selectHospitalInboundDetail" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ) AS supplier_id,
+            COALESCE(s.code, '') AS supplier_code,
+            COALESCE(NULLIF(TRIM(s.name), ''), '未维护供应商') AS supplier_name,
+            DATE_FORMAT(stk.bill_date, '%Y-%m-%d') AS bill_date,
+            COALESCE(stk.bill_no, '') AS bill_no,
+            COALESCE(m.code, '') AS material_code,
+            COALESCE(m.name, '') AS material_name,
+            COALESCE(m.speci, '') AS speci,
+            COALESCE(m.model, '') AS model,
+            COALESCE(u.unit_name, '') AS unit_name,
+            IFNULL(CASE WHEN stk.bill_type = 301 THEN -ABS(IFNULL(b.qty, 0)) ELSE IFNULL(b.qty, 0) END, 0) AS qty,
+            <include refid="hospitalInboundLinePrice"/> AS unit_price,
+            IFNULL(CASE WHEN stk.bill_type = 301 THEN -ABS(<include refid="hospitalInboundLineAmt"/>)
+                        ELSE <include refid="hospitalInboundLineAmt"/> END, 0) AS amount,
+            COALESCE(f.factory_name, '') AS factory_name
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_unit u ON u.unit_id = m.unit_id
+        LEFT JOIN fd_factory f ON f.factory_id = m.factory_id
+        LEFT JOIN fd_supplier s ON s.id = (
+            case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                 then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+        )
+        WHERE 1 = 1
+          and stk.bill_type in (101, 301)
+        <include refid="hospitalInboundBillWhere"/>
+        ORDER BY stk.bill_date DESC, stk.bill_no DESC, b.id ASC
+    </select>
+
+    <select id="selectHospitalInboundDetailTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN -ABS(IFNULL(b.qty, 0)) ELSE IFNULL(b.qty, 0) END), 0) AS qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN -ABS(<include refid="hospitalInboundLineAmt"/>)
+                           ELSE <include refid="hospitalInboundLineAmt"/> END), 0) AS amount
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_supplier s ON s.id = (
+            case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                 then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+        )
+        WHERE 1 = 1
+          and stk.bill_type in (101, 301)
+        <include refid="hospitalInboundBillWhere"/>
+    </select>
+
+    <!-- 全院入库统计-按产品汇总（净入库） -->
+    <select id="selectHospitalInboundByMaterial" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ) AS supplier_id,
+            COALESCE(s.code, '') AS supplier_code,
+            COALESCE(NULLIF(TRIM(s.name), ''), '未维护供应商') AS supplier_name,
+            b.material_id AS material_id,
+            COALESCE(m.code, '') AS material_code,
+            COALESCE(m.name, '') AS material_name,
+            COALESCE(m.speci, '') AS speci,
+            COALESCE(m.model, '') AS model,
+            COALESCE(u.unit_name, '') AS unit_name,
+            <include refid="hospitalInboundLinePrice"/> AS unit_price,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLineAmt"/>
+                            ELSE -ABS(<include refid="hospitalInboundLineAmt"/>) END), 0) AS amount,
+            COALESCE(m.register_no, '') AS registration_no,
+            COALESCE(f.factory_name, '') AS factory_name
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_unit u ON u.unit_id = m.unit_id
+        LEFT JOIN fd_factory f ON f.factory_id = m.factory_id
+        LEFT JOIN fd_supplier s ON s.id = (
+            case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                 then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+        )
+        WHERE 1 = 1
+          and stk.bill_type in (101, 301)
+        <include refid="hospitalInboundBillWhere"/>
+        GROUP BY
+            (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ),
+            COALESCE(s.code, ''),
+            COALESCE(NULLIF(TRIM(s.name), ''), '未维护供应商'),
+            b.material_id,
+            COALESCE(m.code, ''),
+            COALESCE(m.name, ''),
+            COALESCE(m.speci, ''),
+            COALESCE(m.model, ''),
+            COALESCE(u.unit_name, ''),
+            <include refid="hospitalInboundLinePrice"/>,
+            COALESCE(m.register_no, ''),
+            COALESCE(f.factory_name, '')
+        HAVING
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLineAmt"/>
+                               ELSE -ABS(<include refid="hospitalInboundLineAmt"/>) END), 0) &lt;&gt; 0
+        ORDER BY supplier_code ASC, material_code ASC
+    </select>
+
+    <select id="selectHospitalInboundByMaterialTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.qty), 0) AS qty,
+            IFNULL(SUM(t.amount), 0) AS amount
+        FROM (
+            SELECT
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLineAmt"/>
+                                ELSE -ABS(<include refid="hospitalInboundLineAmt"/>) END), 0) AS amount
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_supplier s ON s.id = (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            )
+            WHERE 1 = 1
+              and stk.bill_type in (101, 301)
+            <include refid="hospitalInboundBillWhere"/>
+            GROUP BY
+                (
+                    case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                         then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+                ),
+                b.material_id,
+                <include refid="hospitalInboundLinePrice"/>
+            HAVING
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) &lt;&gt; 0
+                OR IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLineAmt"/>
+                                   ELSE -ABS(<include refid="hospitalInboundLineAmt"/>) END), 0) &lt;&gt; 0
+        ) t
+    </select>
+
+    <!-- 全院入库统计-产品采购排名 -->
+    <select id="selectHospitalProductPurchaseRank" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            m.id AS material_id,
+            COALESCE(m.code, '') AS material_code,
+            COALESCE(m.name, '') AS material_name,
+            COALESCE(m.speci, '') AS speci,
+            COALESCE(m.model, '') AS model,
+            COALESCE(u.unit_name, '') AS unit_name,
+            IFNULL(AVG(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLinePrice"/> ELSE NULL END), 0) AS unit_price,
+            COALESCE(f.factory_name, '') AS factory_name,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0)
+              - IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS total_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLineAmt"/> ELSE 0 END), 0)
+              - IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(<include refid="hospitalInboundLineAmt"/>) ELSE 0 END), 0) AS total_amt,
+            IFNULL(MAX(oq.order_qty), 0) AS order_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS inbound_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS outbound_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_depot_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_goods_qty
+        FROM fd_material m
+        LEFT JOIN fd_unit u ON u.unit_id = m.unit_id
+        LEFT JOIN fd_factory f ON f.factory_id = m.factory_id
+        LEFT JOIN (
+            SELECT poe.material_id, IFNULL(SUM(IFNULL(poe.order_qty, 0)), 0) AS order_qty
+            FROM purchase_order po
+            INNER JOIN purchase_order_entry poe ON poe.parent_id = po.id
+              AND (poe.del_flag = '0' OR poe.del_flag IS NULL OR poe.del_flag = 0)
+            WHERE (po.del_flag = '0' OR po.del_flag IS NULL OR po.del_flag = 0)
+              AND po.tenant_id = #{scopedTenantId}
+              <if test="beginDate != null"> AND po.order_date &gt;= #{beginDate}</if>
+              <if test="endDate != null"> AND po.order_date &lt;= #{endDate}</if>
+              <if test="warehouseId != null"> AND po.warehouse_id = #{warehouseId}</if>
+              <if test="supplerId != null"> AND po.supplier_id = #{supplerId}</if>
+            GROUP BY poe.material_id
+        ) oq ON oq.material_id = m.id
+        LEFT JOIN stk_io_bill_entry b ON b.material_id = m.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        LEFT JOIN stk_io_bill stk ON stk.id = b.paren_id
+          AND (stk.del_flag = 0 OR stk.del_flag IS NULL)
+          AND stk.tenant_id = #{scopedTenantId}
+          AND stk.bill_status = 2
+          AND stk.bill_type IN (101, 201, 301, 401)
+          <if test="beginDate != null"> AND stk.bill_date &gt;= #{beginDate}</if>
+          <if test="endDate != null"> AND stk.bill_date &lt;= #{endDate}</if>
+          <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+          <if test="supplerId != null">
+              AND (
+                  case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                       then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+              ) = #{supplerId}
+          </if>
+        WHERE (m.del_flag IS NULL OR m.del_flag != 1)
+          AND m.tenant_id = #{scopedTenantId}
+        GROUP BY
+            m.id,
+            COALESCE(m.code, ''),
+            COALESCE(m.name, ''),
+            COALESCE(m.speci, ''),
+            COALESCE(m.model, ''),
+            COALESCE(u.unit_name, ''),
+            COALESCE(f.factory_name, '')
+        HAVING
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(MAX(oq.order_qty), 0) &lt;&gt; 0
+        ORDER BY total_amt DESC, material_code ASC
+    </select>
+
+    <select id="selectHospitalProductPurchaseRankTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.total_qty), 0) AS total_qty,
+            IFNULL(SUM(t.total_amt), 0) AS total_amt,
+            IFNULL(SUM(t.order_qty), 0) AS order_qty,
+            IFNULL(SUM(t.inbound_qty), 0) AS inbound_qty,
+            IFNULL(SUM(t.outbound_qty), 0) AS outbound_qty,
+            IFNULL(SUM(t.return_depot_qty), 0) AS return_depot_qty,
+            IFNULL(SUM(t.return_goods_qty), 0) AS return_goods_qty
+        FROM (
+            SELECT
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0)
+                  - IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS total_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN <include refid="hospitalInboundLineAmt"/> ELSE 0 END), 0)
+                  - IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(<include refid="hospitalInboundLineAmt"/>) ELSE 0 END), 0) AS total_amt,
+                IFNULL(MAX(oq.order_qty), 0) AS order_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS inbound_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS outbound_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_depot_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_goods_qty
+            FROM fd_material m
+            LEFT JOIN (
+                SELECT poe.material_id, IFNULL(SUM(IFNULL(poe.order_qty, 0)), 0) AS order_qty
+                FROM purchase_order po
+                INNER JOIN purchase_order_entry poe ON poe.parent_id = po.id
+                  AND (poe.del_flag = '0' OR poe.del_flag IS NULL OR poe.del_flag = 0)
+                WHERE (po.del_flag = '0' OR po.del_flag IS NULL OR po.del_flag = 0)
+                  AND po.tenant_id = #{scopedTenantId}
+                  <if test="beginDate != null"> AND po.order_date &gt;= #{beginDate}</if>
+                  <if test="endDate != null"> AND po.order_date &lt;= #{endDate}</if>
+                  <if test="warehouseId != null"> AND po.warehouse_id = #{warehouseId}</if>
+                  <if test="supplerId != null"> AND po.supplier_id = #{supplerId}</if>
+                GROUP BY poe.material_id
+            ) oq ON oq.material_id = m.id
+            LEFT JOIN stk_io_bill_entry b ON b.material_id = m.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            LEFT JOIN stk_io_bill stk ON stk.id = b.paren_id
+              AND (stk.del_flag = 0 OR stk.del_flag IS NULL)
+              AND stk.tenant_id = #{scopedTenantId}
+              AND stk.bill_status = 2
+              AND stk.bill_type IN (101, 201, 301, 401)
+              <if test="beginDate != null"> AND stk.bill_date &gt;= #{beginDate}</if>
+              <if test="endDate != null"> AND stk.bill_date &lt;= #{endDate}</if>
+              <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+              <if test="supplerId != null">
+                  AND (
+                      case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                           then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+                  ) = #{supplerId}
+              </if>
+            WHERE (m.del_flag IS NULL OR m.del_flag != 1)
+              AND m.tenant_id = #{scopedTenantId}
+            GROUP BY m.id
+            HAVING
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+                OR IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+                OR IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+                OR IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+                OR IFNULL(MAX(oq.order_qty), 0) &lt;&gt; 0
+        ) t
+    </select>
+
+    <!-- 全院出库统计：出退库(201/401)公共过滤 -->
+    <sql id="hospitalOutboundBillWhere">
+        and (stk.del_flag = 0 or stk.del_flag is null)
+        and stk.tenant_id = #{scopedTenantId}
+        and stk.bill_status = 2
+        and stk.bill_type in (201, 401)
+        and stk.department_id is not null
+        <if test="beginDate != null"> and stk.bill_date &gt;= #{beginDate}</if>
+        <if test="endDate != null"> and stk.bill_date &lt;= #{endDate}</if>
+        <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+        <if test="departmentId != null"> AND stk.department_id = #{departmentId}</if>
+        <if test="departmentKeyword != null and departmentKeyword != ''">
+            AND (
+                COALESCE(d.code, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.referred_name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <sql id="hospitalOutboundQtyAmtSelect">
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS outbound_qty,
+            IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/> ELSE 0 END), 2), 0) AS outbound_amt,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_qty,
+            IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(<include refid="medicalConsumableAbsLineAmt"/>) ELSE 0 END), 2), 0) AS return_amt,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS net_qty,
+            IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/>
+                            ELSE -ABS(<include refid="medicalConsumableAbsLineAmt"/>) END), 2), 0) AS net_amt
+    </sql>
+
+    <sql id="hospitalOutboundHaving">
+        HAVING
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+    </sql>
+
+    <select id="selectHospitalOutboundByDept" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            <include refid="hospitalOutboundQtyAmtSelect"/>
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        WHERE 1 = 1
+        <include refid="hospitalOutboundBillWhere"/>
+        GROUP BY
+            stk.department_id,
+            COALESCE(d.code, ''),
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室')
+        <include refid="hospitalOutboundHaving"/>
+        ORDER BY department_code ASC, department_name ASC
+    </select>
+
+    <select id="selectHospitalOutboundByDeptTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.outbound_qty), 0) AS outbound_qty,
+            IFNULL(SUM(t.outbound_amt), 0) AS outbound_amt,
+            IFNULL(SUM(t.return_qty), 0) AS return_qty,
+            IFNULL(SUM(t.return_amt), 0) AS return_amt,
+            IFNULL(SUM(t.net_qty), 0) AS net_qty,
+            IFNULL(SUM(t.net_amt), 0) AS net_amt
+        FROM (
+            SELECT
+                <include refid="hospitalOutboundQtyAmtSelect"/>
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            WHERE 1 = 1
+            <include refid="hospitalOutboundBillWhere"/>
+            GROUP BY stk.department_id
+            <include refid="hospitalOutboundHaving"/>
+        ) t
+    </select>
+
+    <select id="selectHospitalOutboundByFinance" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            COALESCE(NULLIF(TRIM(fc.finance_category_name), ''), '未分类') AS finance_category_name,
+            <include refid="hospitalOutboundQtyAmtSelect"/>
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        LEFT JOIN fd_finance_category fc ON fc.finance_category_id = m.finance_category_id
+            AND (fc.tenant_id = stk.tenant_id OR fc.tenant_id IS NULL)
+        WHERE 1 = 1
+        <include refid="hospitalOutboundBillWhere"/>
+        GROUP BY
+            stk.department_id,
+            COALESCE(d.code, ''),
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室'),
+            COALESCE(NULLIF(TRIM(fc.finance_category_name), ''), '未分类')
+        <include refid="hospitalOutboundHaving"/>
+        ORDER BY department_code ASC, finance_category_name ASC
+    </select>
+
+    <select id="selectHospitalOutboundByFinanceTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.outbound_qty), 0) AS outbound_qty,
+            IFNULL(SUM(t.outbound_amt), 0) AS outbound_amt,
+            IFNULL(SUM(t.return_qty), 0) AS return_qty,
+            IFNULL(SUM(t.return_amt), 0) AS return_amt,
+            IFNULL(SUM(t.net_qty), 0) AS net_qty,
+            IFNULL(SUM(t.net_amt), 0) AS net_amt
+        FROM (
+            SELECT
+                <include refid="hospitalOutboundQtyAmtSelect"/>
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            LEFT JOIN fd_finance_category fc ON fc.finance_category_id = m.finance_category_id
+                AND (fc.tenant_id = stk.tenant_id OR fc.tenant_id IS NULL)
+            WHERE 1 = 1
+            <include refid="hospitalOutboundBillWhere"/>
+            GROUP BY
+                stk.department_id,
+                COALESCE(NULLIF(TRIM(fc.finance_category_name), ''), '未分类')
+            <include refid="hospitalOutboundHaving"/>
+        ) t
+    </select>
+
+    <select id="selectHospitalOutboundByWarehouseCategory" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            COALESCE(NULLIF(TRIM(wc.warehouse_category_name), ''), '未分类') AS warehouse_category_name,
+            <include refid="hospitalOutboundQtyAmtSelect"/>
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        LEFT JOIN fd_warehouse_category wc ON wc.warehouse_category_id = m.storeroom_id
+        WHERE 1 = 1
+        <include refid="hospitalOutboundBillWhere"/>
+        GROUP BY
+            stk.department_id,
+            COALESCE(d.code, ''),
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室'),
+            COALESCE(NULLIF(TRIM(wc.warehouse_category_name), ''), '未分类')
+        <include refid="hospitalOutboundHaving"/>
+        ORDER BY department_code ASC, warehouse_category_name ASC
+    </select>
+
+    <select id="selectHospitalOutboundByWarehouseCategoryTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.outbound_qty), 0) AS outbound_qty,
+            IFNULL(SUM(t.outbound_amt), 0) AS outbound_amt,
+            IFNULL(SUM(t.return_qty), 0) AS return_qty,
+            IFNULL(SUM(t.return_amt), 0) AS return_amt,
+            IFNULL(SUM(t.net_qty), 0) AS net_qty,
+            IFNULL(SUM(t.net_amt), 0) AS net_amt
+        FROM (
+            SELECT
+                <include refid="hospitalOutboundQtyAmtSelect"/>
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            LEFT JOIN fd_warehouse_category wc ON wc.warehouse_category_id = m.storeroom_id
+            WHERE 1 = 1
+            <include refid="hospitalOutboundBillWhere"/>
+            GROUP BY
+                stk.department_id,
+                COALESCE(NULLIF(TRIM(wc.warehouse_category_name), ''), '未分类')
+            <include refid="hospitalOutboundHaving"/>
+        ) t
+    </select>
+
+    <select id="selectHospitalOutboundDetail" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            DATE_FORMAT(stk.bill_date, '%Y-%m-%d') AS bill_date,
+            COALESCE(stk.bill_no, '') AS bill_no,
+            COALESCE(m.code, '') AS material_code,
+            COALESCE(m.name, '') AS material_name,
+            COALESCE(m.speci, '') AS speci,
+            COALESCE(m.model, '') AS model,
+            COALESCE(u.unit_name, '') AS unit_name,
+            IFNULL(IFNULL(b.unit_price, b.price), 0) AS unit_price,
+            IFNULL(CASE WHEN stk.bill_type = 401 THEN -ABS(IFNULL(b.qty, 0)) ELSE IFNULL(b.qty, 0) END, 0) AS qty,
+            IFNULL(CASE WHEN stk.bill_type = 401 THEN -ABS(<include refid="medicalConsumableAbsLineAmt"/>)
+                        ELSE <include refid="medicalConsumableAbsLineAmt"/> END, 0) AS amount,
+            COALESCE(f.factory_name, '') AS factory_name,
+            COALESCE(m.register_no, '') AS registration_no,
+            COALESCE(s.name, '') AS supplier_name
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_unit u ON u.unit_id = m.unit_id
+        LEFT JOIN fd_factory f ON f.factory_id = m.factory_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        LEFT JOIN fd_supplier s ON s.id = (
+            case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                 then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+        )
+        WHERE 1 = 1
+        <include refid="hospitalOutboundBillWhere"/>
+        ORDER BY stk.bill_date DESC, stk.bill_no DESC, b.id ASC
+    </select>
+
+    <select id="selectHospitalOutboundDetailTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN -ABS(IFNULL(b.qty, 0)) ELSE IFNULL(b.qty, 0) END), 0) AS qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN -ABS(<include refid="medicalConsumableAbsLineAmt"/>)
+                           ELSE <include refid="medicalConsumableAbsLineAmt"/> END), 0) AS amount
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        WHERE 1 = 1
+        <include refid="hospitalOutboundBillWhere"/>
+    </select>
+
+    <select id="selectHospitalDeptConsumeRank" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            t.department_id,
+            t.department_code,
+            t.department_name,
+            t.outbound_qty,
+            t.outbound_amt,
+            t.return_qty,
+            t.return_amt,
+            t.net_qty,
+            t.net_amt,
+            CASE WHEN g.total_net_amt IS NULL OR g.total_net_amt = 0 THEN 0
+                 ELSE ROUND(t.net_amt * 100 / g.total_net_amt, 2) END AS percentage
+        FROM (
+            SELECT
+                stk.department_id AS department_id,
+                COALESCE(d.code, '') AS department_code,
+                COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+                <include refid="hospitalOutboundQtyAmtSelect"/>
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            WHERE 1 = 1
+            <include refid="hospitalOutboundBillWhere"/>
+            GROUP BY
+                stk.department_id,
+                COALESCE(d.code, ''),
+                COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室')
+            <include refid="hospitalOutboundHaving"/>
+        ) t
+        CROSS JOIN (
+            SELECT IFNULL(SUM(x.net_amt), 0) AS total_net_amt
+            FROM (
+                SELECT
+                    IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/>
+                                    ELSE -ABS(<include refid="medicalConsumableAbsLineAmt"/>) END), 2), 0) AS net_amt
+                FROM stk_io_bill stk
+                INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+                INNER JOIN fd_material m ON m.id = b.material_id
+                LEFT JOIN fd_department d ON d.id = stk.department_id
+                WHERE 1 = 1
+                <include refid="hospitalOutboundBillWhere"/>
+                GROUP BY stk.department_id
+                <include refid="hospitalOutboundHaving"/>
+            ) x
+        ) g
+        ORDER BY t.net_amt DESC, t.department_code ASC
+    </select>
+
+    <select id="selectHospitalDeptConsumeRankTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.outbound_qty), 0) AS outbound_qty,
+            IFNULL(SUM(t.outbound_amt), 0) AS outbound_amt,
+            IFNULL(SUM(t.return_qty), 0) AS return_qty,
+            IFNULL(SUM(t.return_amt), 0) AS return_amt,
+            IFNULL(SUM(t.net_qty), 0) AS net_qty,
+            IFNULL(SUM(t.net_amt), 0) AS net_amt
+        FROM (
+            SELECT
+                <include refid="hospitalOutboundQtyAmtSelect"/>
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            WHERE 1 = 1
+            <include refid="hospitalOutboundBillWhere"/>
+            GROUP BY stk.department_id
+            <include refid="hospitalOutboundHaving"/>
+        ) t
+    </select>
+
     <!-- 采购购入报表（按分类）：期间内入库(RK)按供应商+库房分类汇总数量/金额 -->
     <sql id="purchaseInboundByCategoryWhere">
         and vsadj.tenant_id = #{scopedTenantId}

@@ -411,6 +411,35 @@ public interface StkIoBillMapper
      */
     Map<String, Object> selectDeptConsumeSummaryTotal(StkIoBill stkIoBill);
 
+    /** 全院入库统计-采购明细 */
+    List<Map<String, Object>> selectHospitalInboundDetail(StkIoBill stkIoBill);
+
+    /** 全院入库统计-采购明细合计 */
+    Map<String, Object> selectHospitalInboundDetailTotal(StkIoBill stkIoBill);
+
+    /** 全院入库统计-按产品汇总 */
+    List<Map<String, Object>> selectHospitalInboundByMaterial(StkIoBill stkIoBill);
+
+    /** 全院入库统计-按产品汇总合计 */
+    Map<String, Object> selectHospitalInboundByMaterialTotal(StkIoBill stkIoBill);
+
+    /** 全院入库统计-产品采购排名 */
+    List<Map<String, Object>> selectHospitalProductPurchaseRank(StkIoBill stkIoBill);
+
+    /** 全院入库统计-产品采购排名合计 */
+    Map<String, Object> selectHospitalProductPurchaseRankTotal(StkIoBill stkIoBill);
+
+    List<Map<String, Object>> selectHospitalOutboundByDept(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundByDeptTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalOutboundByFinance(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundByFinanceTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalOutboundByWarehouseCategory(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundByWarehouseCategoryTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalOutboundDetail(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundDetailTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalDeptConsumeRank(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalDeptConsumeRankTotal(StkIoBill stkIoBill);
+
     /**
      * 耗材使用排名（出/退库净出库按耗材汇总）
      */

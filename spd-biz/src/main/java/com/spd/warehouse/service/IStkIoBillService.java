@@ -261,6 +261,29 @@ public interface IStkIoBillService
      */
     Map<String, Object> selectDeptConsumeSummaryTotal(StkIoBill stkIoBill);
 
+    List<Map<String, Object>> selectHospitalInboundDetail(StkIoBill stkIoBill);
+
+    Map<String, Object> selectHospitalInboundDetailTotal(StkIoBill stkIoBill);
+
+    List<Map<String, Object>> selectHospitalInboundByMaterial(StkIoBill stkIoBill);
+
+    Map<String, Object> selectHospitalInboundByMaterialTotal(StkIoBill stkIoBill);
+
+    List<Map<String, Object>> selectHospitalProductPurchaseRank(StkIoBill stkIoBill);
+
+    Map<String, Object> selectHospitalProductPurchaseRankTotal(StkIoBill stkIoBill);
+
+    List<Map<String, Object>> selectHospitalOutboundByDept(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundByDeptTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalOutboundByFinance(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundByFinanceTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalOutboundByWarehouseCategory(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundByWarehouseCategoryTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalOutboundDetail(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalOutboundDetailTotal(StkIoBill stkIoBill);
+    List<Map<String, Object>> selectHospitalDeptConsumeRank(StkIoBill stkIoBill);
+    Map<String, Object> selectHospitalDeptConsumeRankTotal(StkIoBill stkIoBill);
+
     /**
      * 耗材使用排名（出/退库净出库按耗材汇总）
      */

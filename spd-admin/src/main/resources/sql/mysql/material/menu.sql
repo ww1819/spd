@@ -8825,3 +8825,31 @@ CROSS JOIN (
 WHERE um.menu_id IN (@price_adjust_dir, @contract_dir, @purchase_root, 3980, 3981, 3982);
 /
 
+
+-- 全院入库统计：目录菜单改为页面组件（可重复执行）
+UPDATE sys_menu
+SET menu_type = 'C',
+    path = 'hospitalInbound',
+    component = 'datacenter/hospitalInbound/index',
+    is_frame = 1,
+    is_cache = 0,
+    perms = 'datacenter:hospitalInbound:list',
+    update_by = '1',
+    update_time = NOW()
+WHERE menu_id = 1505
+  AND (IFNULL(component, '') = '' OR component <> 'datacenter/hospitalInbound/index' OR menu_type <> 'C');
+/
+
+-- 全院出库统计：目录菜单改为页面组件（可重复执行）
+UPDATE sys_menu
+SET menu_type = 'C',
+    path = 'hospitalOutbound',
+    component = 'datacenter/hospitalOutbound/index',
+    is_frame = 1,
+    is_cache = 0,
+    perms = 'datacenter:hospitalOutbound:list',
+    update_by = '1',
+    update_time = NOW()
+WHERE menu_id = 1506
+  AND (IFNULL(component, '') = '' OR component <> 'datacenter/hospitalOutbound/index' OR menu_type <> 'C');
+/

@@ -2996,6 +2996,120 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     }
 
     @Override
+    public List<Map<String, Object>> selectHospitalInboundDetail(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectHospitalInboundDetail(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalInboundDetailTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectHospitalInboundDetailTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalInboundByMaterial(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectHospitalInboundByMaterial(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalInboundByMaterialTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectHospitalInboundByMaterialTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalProductPurchaseRank(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectHospitalProductPurchaseRank(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalProductPurchaseRankTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectHospitalProductPurchaseRankTotal(stkIoBill);
+    }
+
+    private void fillTenantId(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalOutboundByDept(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundByDept(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalOutboundByDeptTotal(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundByDeptTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalOutboundByFinance(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundByFinance(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalOutboundByFinanceTotal(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundByFinanceTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalOutboundByWarehouseCategory(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundByWarehouseCategory(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalOutboundByWarehouseCategoryTotal(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundByWarehouseCategoryTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalOutboundDetail(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundDetail(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalOutboundDetailTotal(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalOutboundDetailTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectHospitalDeptConsumeRank(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalDeptConsumeRank(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectHospitalDeptConsumeRankTotal(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectHospitalDeptConsumeRankTotal(stkIoBill);
+    }
+
+    @Override
     public List<com.spd.warehouse.domain.StkMaterialUsageRankVo> selectMaterialUsageRank(StkIoBill stkIoBill) {
         if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
             stkIoBill.setTenantId(SecurityUtils.getCustomerId());
