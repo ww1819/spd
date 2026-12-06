@@ -34,6 +34,9 @@ public class MonthInitVo {
     /** 结存实物金额 */
     private BigDecimal settleRealityAmount;
 
+    /** 调价金额 */
+    private BigDecimal adjustAmount;
+
     public String getwCategoryName() {
         return wCategoryName;
     }
@@ -98,6 +101,14 @@ public class MonthInitVo {
         this.settleRealityAmount = settleRealityAmount;
     }
 
+    public BigDecimal getAdjustAmount() {
+        return adjustAmount;
+    }
+
+    public void setAdjustAmount(BigDecimal adjustAmount) {
+        this.adjustAmount = adjustAmount;
+    }
+
     @Override
     public String toString() {
         return new ToStringBuilder(this, ToStringStyle.MULTI_LINE_STYLE)
@@ -109,6 +120,7 @@ public class MonthInitVo {
                 .append("profitAmount", getProfitAmount())
                 .append("loseAmount", getLoseAmount())
                 .append("settleRealityAmount", getSettleRealityAmount())
+                .append("adjustAmount", getAdjustAmount())
                 .toString();
     }
 }

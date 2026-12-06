@@ -152,7 +152,7 @@ public interface CaigouJihuaService
      * 查询月结初始化列表
      * @return
      */
-    List<Map<String, Object>> selectMonthInitDataList(String beginDate,String endDate,String toStatDate,String toEndDate);
+    List<Map<String, Object>> selectMonthInitDataList(String beginDate, String endDate, String toStatDate, String toEndDate, Long warehouseId);
 
     /**
      * 月结处理

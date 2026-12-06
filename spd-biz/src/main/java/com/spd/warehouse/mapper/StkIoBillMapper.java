@@ -284,8 +284,9 @@ public interface StkIoBillMapper
      * 查询月结初始化列表
      * @return
      */
-    List<Map<String, Object>> selectMonthInitDataList(@Param("beginDate") String beginDate,@Param("endDate") String endDate,
-                                                      @Param("toStatDate") String toStatDate,@Param("toEndDate") String toEndDate);
+    List<Map<String, Object>> selectMonthInitDataList(@Param("beginDate") String beginDate, @Param("endDate") String endDate,
+                                                      @Param("toStatDate") String toStatDate, @Param("toEndDate") String toEndDate,
+                                                      @Param("warehouseId") Long warehouseId);
 
     /**
      * 月结处理
@@ -369,6 +370,46 @@ public interface StkIoBillMapper
      * 采购汇总报表（按供应商）
      */
     List<Map<String, Object>> selectPurchaseSummaryBySupplier(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按分类）：供应商 + 库房分类汇总数量/金额
+     */
+    List<Map<String, Object>> selectPurchaseInboundByCategory(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按分类）全量合计
+     */
+    Map<String, Object> selectPurchaseInboundByCategoryTotal(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按供应商）
+     */
+    List<Map<String, Object>> selectPurchaseInboundBySupplier(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按供应商）全量合计
+     */
+    Map<String, Object> selectPurchaseInboundBySupplierTotal(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用报表：科室 + 库房分类汇总数量/金额
+     */
+    List<Map<String, Object>> selectDeptConsumeByCategory(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用报表全量合计
+     */
+    Map<String, Object> selectDeptConsumeByCategoryTotal(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用汇总报表：按科室汇总领用/退库/净领用
+     */
+    List<Map<String, Object>> selectDeptConsumeSummary(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用汇总报表全量合计
+     */
+    Map<String, Object> selectDeptConsumeSummaryTotal(StkIoBill stkIoBill);
 
     /**
      * 耗材使用排名（出/退库净出库按耗材汇总）

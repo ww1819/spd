@@ -910,8 +910,8 @@ public class CaigouJihuaServiceImpl implements CaigouJihuaService
     }
 
     @Override
-    public List<Map<String, Object>> selectMonthInitDataList(String beginDate,String endDate,String toStatDate,String toEndDate) {
-        return stkIoBillMapper.selectMonthInitDataList(beginDate,endDate,toStatDate,toEndDate);
+    public List<Map<String, Object>> selectMonthInitDataList(String beginDate, String endDate, String toStatDate, String toEndDate, Long warehouseId) {
+        return stkIoBillMapper.selectMonthInitDataList(beginDate, endDate, toStatDate, toEndDate, warehouseId);
     }
 
     @Override

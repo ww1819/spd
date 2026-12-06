@@ -222,6 +222,46 @@ public interface IStkIoBillService
     List<Map<String, Object>> selectPurchaseSummaryBySupplier(StkIoBill stkIoBill);
 
     /**
+     * 采购购入报表（按分类）
+     */
+    List<Map<String, Object>> selectPurchaseInboundByCategory(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按分类）全量合计
+     */
+    Map<String, Object> selectPurchaseInboundByCategoryTotal(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按供应商）
+     */
+    List<Map<String, Object>> selectPurchaseInboundBySupplier(StkIoBill stkIoBill);
+
+    /**
+     * 采购购入报表（按供应商）全量合计
+     */
+    Map<String, Object> selectPurchaseInboundBySupplierTotal(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用报表（按科室+库房分类）
+     */
+    List<Map<String, Object>> selectDeptConsumeByCategory(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用报表全量合计
+     */
+    Map<String, Object> selectDeptConsumeByCategoryTotal(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用汇总报表（按科室）
+     */
+    List<Map<String, Object>> selectDeptConsumeSummary(StkIoBill stkIoBill);
+
+    /**
+     * 科室领用汇总报表全量合计
+     */
+    Map<String, Object> selectDeptConsumeSummaryTotal(StkIoBill stkIoBill);
+
+    /**
      * 耗材使用排名（出/退库净出库按耗材汇总）
      */
     List<com.spd.warehouse.domain.StkMaterialUsageRankVo> selectMaterialUsageRank(StkIoBill stkIoBill);
@@ -230,7 +270,7 @@ public interface IStkIoBillService
      * 查询月结初始化列表
      * @return
      */
-    List<Map<String, Object>> selectMonthInitDataList(String beginDate,String endDate,String toStatDate,String toEndDate);
+    List<Map<String, Object>> selectMonthInitDataList(String beginDate, String endDate, String toStatDate, String toEndDate, Long warehouseId);
 
     /**
      * 月结处理

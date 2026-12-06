@@ -2229,89 +2229,122 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectMonthInitDataList" resultType="java.util.HashMap">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
-        select wCategoryName,sum(initAmount) initAmount,sum(beginAmount) beginAmount,sum(endAmount) endAmount,
-				sum(beginAmount) - sum(endAmount) settleAmount,
-				sum(profitAmount) profitAmount,sum(loseAmount) loseAmount,
-				sum(initAmount)+sum(beginAmount)- sum(endAmount) settleRealityAmount
+        select wCategoryName,
+               sum(initAmount) initAmount,
+               sum(beginAmount) beginAmount,
+               sum(endAmount) endAmount,
+               sum(beginAmount) - sum(endAmount) settleAmount,
+               sum(profitAmount) profitAmount,
+               sum(loseAmount) loseAmount,
+               sum(initAmount) + sum(beginAmount) - sum(endAmount) + sum(adjustAmount) settleRealityAmount,
+               sum(adjustAmount) adjustAmount
         from (
             select wCategoryName,
                     case when alias = '进项' then totalAmount else 0 end beginAmount,
                     case when alias = '出项' then totalAmount else 0 end endAmount,
                     case when alias = '盘盈' then totalAmount else 0 end profitAmount,
                     case when alias = '盘亏' then totalAmount else 0 end loseAmount,
-                    case when alias = '期初' then totalAmount else 0 end initAmount
+                    case when alias = '期初' then totalAmount else 0 end initAmount,
+                    case when alias = '调价' then totalAmount else 0 end adjustAmount
             from (
                 select fw.warehouse_category_name wCategoryName,
                         sum(b.amt) totalAmount,'进项' as alias
                 from stk_io_bill stk
                 left join stk_io_bill_entry b on b.paren_id = stk.id
                 left join fd_material m on b.material_id = m.id
-                left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
                 left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
                 where stk.del_flag != 1 and stk.bill_status = 2 and stk.bill_type in (101) and stk.tenant_id = #{scopedTenantId}
                 and stk.bill_date &gt;= #{beginDate} and stk.bill_date &lt;= #{endDate}
+                <if test="warehouseId != null">
+                    and stk.warehouse_id = #{warehouseId}
+                </if>
                 GROUP BY fw.warehouse_category_name
-                union
+                union all
                 select fw.warehouse_category_name wCategoryName,
                         sum(b.amt) totalAmount,'出项' as alias
                 from stk_io_bill stk
                 left join stk_io_bill_entry b on b.paren_id = stk.id
                 left join fd_material m on b.material_id = m.id
-                left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
                 left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
                 where stk.del_flag != 1 and stk.bill_status = 2 and stk.bill_type in (201) and stk.tenant_id = #{scopedTenantId}
                 and stk.bill_date &gt;= #{beginDate} and stk.bill_date &lt;= #{endDate}
+                <if test="warehouseId != null">
+                    and stk.warehouse_id = #{warehouseId}
+                </if>
                 GROUP BY fw.warehouse_category_name
-                union
+                union all
                 select fw.warehouse_category_name wCategoryName,
                         sum(b.amt) totalAmount,'盘盈' as alias
                 from stk_io_stocktaking a
                 left join stk_io_stocktaking_entry b on b.paren_id = a.id
                 left join fd_material m on b.material_id = m.id
-                left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
                 left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
                 where a.del_flag != 1 and a.stock_status = 2 and a.stock_type in (502) and a.tenant_id = #{scopedTenantId}
                 and a.stock_date &gt;= #{beginDate} and a.stock_date &lt;= #{endDate}
+                <if test="warehouseId != null">
+                    and a.warehouse_id = #{warehouseId}
+                </if>
                 GROUP BY fw.warehouse_category_name
-                union
+                union all
                 select fw.warehouse_category_name wCategoryName,
                         sum(b.amt) totalAmount,'盘亏' as alias
                 from stk_io_stocktaking a
                 left join stk_io_stocktaking_entry b on b.paren_id = a.id
                 left join fd_material m on b.material_id = m.id
-                left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
                 left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
                 where a.del_flag != 1 and a.stock_status = 2 and a.stock_type in (502) and a.tenant_id = #{scopedTenantId}
                 and a.stock_date &gt;= #{beginDate} and a.stock_date &lt;= #{endDate}
+                <if test="warehouseId != null">
+                    and a.warehouse_id = #{warehouseId}
+                </if>
                 GROUP BY fw.warehouse_category_name
-                union
-                select DISTINCT wCategoryName,sum(totalAmount) totalAmount,'期初' as alias
+                union all
+                select wCategoryName, sum(totalAmount) totalAmount, '期初' as alias
                 from (
                     select fw.warehouse_category_name wCategoryName,
                             sum(b.amt) totalAmount
                     from stk_io_bill stk
                     left join stk_io_bill_entry b on b.paren_id = stk.id
                     left join fd_material m on b.material_id = m.id
-                    left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
                     left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
                     where stk.del_flag != 1 and stk.bill_status = 2 and stk.bill_type in (101,401) and stk.tenant_id = #{scopedTenantId}
                     and stk.bill_date &gt;= #{beginDate} and stk.bill_date &lt;= #{endDate}
+                    <if test="warehouseId != null">
+                        and stk.warehouse_id = #{warehouseId}
+                    </if>
                     GROUP BY fw.warehouse_category_name
-                    union
+                    union all
                     select fw.warehouse_category_name wCategoryName,
                             sum(b.stock_amount) totalAmount
                     from stk_io_stocktaking a
                     left join stk_io_stocktaking_entry b on b.paren_id = a.id
                     left join fd_material m on b.material_id = m.id
-                    left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
                     left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
                     where a.del_flag != 1 and a.stock_status = 2 and a.stock_type in (502) and a.tenant_id = #{scopedTenantId}
                     and a.stock_date &gt;= #{beginDate} and a.stock_date &lt;= #{endDate}
+                    <if test="warehouseId != null">
+                        and a.warehouse_id = #{warehouseId}
+                    </if>
                     GROUP BY fw.warehouse_category_name
-                ) qc where 1=1
-            GROUP BY wCategoryName
+                ) qc
+                GROUP BY wCategoryName
+                union all
+                select ifnull(nullif(trim(fw.warehouse_category_name), ''), '未分类') wCategoryName,
+                       sum(ifnull(e.new_price, 0) - ifnull(e.old_price, 0)) totalAmount,
+                       '调价' as alias
+                from purchase_price_adjust p
+                inner join purchase_price_adjust_entry e on e.parent_id = p.id and (e.del_flag = '0' or e.del_flag is null)
+                left join fd_material m on m.id = e.material_id
+                left join fd_warehouse_category fw on fw.warehouse_category_id = m.storeroom_id
+                where (p.del_flag = '0' or p.del_flag is null)
+                  and p.bill_status = '2'
+                  and p.tenant_id = #{scopedTenantId}
+                  and p.audit_date is not null
+                  and p.audit_date &gt;= #{beginDate}
+                  and p.audit_date &lt;= #{endDate}
+                GROUP BY ifnull(nullif(trim(fw.warehouse_category_name), ''), '未分类')
             ) wt
-        ) t where 1=1
+        ) t
         GROUP BY wCategoryName
     </select>
 
@@ -2775,6 +2808,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="materialSpeciLike != null and materialSpeciLike != ''">
             AND COALESCE(vsadj.speci, '') LIKE CONCAT('%', #{materialSpeciLike}, '%')
         </if>
+        <if test="supplerId != null">
+            AND vsadj.suppler_id = #{supplerId}
+        </if>
         <if test="supplierKeyword != null and supplierKeyword != ''">
             AND (
                 COALESCE(vsadj.suppler_name, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
@@ -2834,6 +2870,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ,vsadj.model
         ,vsadj.unit_name
         <include refid="warehousePsiReportByMaterialOptionalSelect"/>
+        ,MAX(COALESCE(NULLIF(TRIM(ff.factory_name), ''), '')) AS factory_name
+        ,MAX(COALESCE(NULLIF(TRIM(fm.medical_no), ''), '')) AS medical_no
+        ,MAX(COALESCE(NULLIF(TRIM(hci.item_code), ''), NULLIF(TRIM(CAST(fm.his_charge_item_id AS CHAR)), ''), '')) AS his_charge_item_code
+        ,MAX(COALESCE(NULLIF(TRIM(fm.description), ''), '')) AS remark
+        ,MAX(vsadj.unit_price) AS unit_price_fallback
         ,vsadj.suppler_id
         ,COALESCE(fs.code, '') AS supplier_code
         ,COALESCE(NULLIF(TRIM(vsadj.suppler_name), ''), NULLIF(TRIM(fs.name), ''), '未维护供应商') AS supplier_name
@@ -2858,6 +2899,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         FROM
         view_stock_all_detail_jxc vsadj
         LEFT JOIN fd_material fm ON fm.id = vsadj.material_id
+        LEFT JOIN fd_factory ff ON ff.factory_id = fm.factory_id
+        LEFT JOIN his_charge_item_mirror hci ON hci.tenant_id = fm.tenant_id
+            AND hci.charge_item_id = fm.his_charge_item_id
         LEFT JOIN fd_supplier fs ON fs.id = vsadj.suppler_id
         WHERE
         1 = 1
@@ -2942,6 +2986,345 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             ,vsadj.suppler_id
             ,COALESCE(fs.code, '')
             ,COALESCE(NULLIF(TRIM(vsadj.suppler_name), ''), NULLIF(TRIM(fs.name), ''), '未维护供应商')
+        ) t
+    </select>
+
+    <!-- 采购购入报表（按供应商）：期间内已审核入退货(101/301)按供应商汇总购入/退货/净购入 -->
+    <sql id="purchaseInboundBySupplierWhere">
+        and (stk.del_flag = 0 or stk.del_flag is null)
+        and stk.tenant_id = #{scopedTenantId}
+        and stk.bill_type in (101, 301)
+        and stk.bill_status = 2
+        and stk.bill_date &gt;= #{beginDate}
+        and stk.bill_date &lt;= #{endDate}
+        <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+        <if test="supplerId != null">
+            AND (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ) = #{supplerId}
+        </if>
+        <if test="supplierKeyword != null and supplierKeyword != ''">
+            AND (
+                COALESCE(s.name, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(s.code, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(s.referred_code, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <select id="selectPurchaseInboundBySupplier" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ) AS supplier_id,
+            COALESCE(s.code, '') AS supplier_code,
+            COALESCE(NULLIF(TRIM(s.name), ''), '未维护供应商') AS supplier_name,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS purchase_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0) ELSE 0 END), 0) AS purchase_amt,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0)) ELSE 0 END), 0) AS return_amt,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS net_qty,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0)
+                            ELSE -ABS(IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0)) END), 0) AS net_amt
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        LEFT JOIN fd_supplier s ON s.id = (
+            case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                 then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+        )
+        WHERE 1 = 1
+        <include refid="purchaseInboundBySupplierWhere"/>
+        GROUP BY
+            (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            ),
+            COALESCE(s.code, ''),
+            COALESCE(NULLIF(TRIM(s.name), ''), '未维护供应商')
+        HAVING
+            IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+        ORDER BY supplier_code ASC, supplier_name ASC
+    </select>
+
+    <select id="selectPurchaseInboundBySupplierTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.purchase_qty), 0) AS purchase_qty,
+            IFNULL(SUM(t.purchase_amt), 0) AS purchase_amt,
+            IFNULL(SUM(t.return_qty), 0) AS return_qty,
+            IFNULL(SUM(t.return_amt), 0) AS return_amt,
+            IFNULL(SUM(t.net_qty), 0) AS net_qty,
+            IFNULL(SUM(t.net_amt), 0) AS net_amt
+        FROM (
+            SELECT
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS purchase_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0) ELSE 0 END), 0) AS purchase_amt,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0)) ELSE 0 END), 0) AS return_amt,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS net_qty,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0)
+                                ELSE -ABS(IFNULL(b.qty, 0) * IFNULL(IFNULL(b.unit_price, b.price), 0)) END), 0) AS net_amt
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            LEFT JOIN fd_supplier s ON s.id = (
+                case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                     then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+            )
+            WHERE 1 = 1
+            <include refid="purchaseInboundBySupplierWhere"/>
+            GROUP BY
+                (
+                    case when b.suppler_id is not null and trim(b.suppler_id) &lt;&gt; ''
+                         then cast(trim(b.suppler_id) as unsigned) else stk.suppler_id end
+                ),
+                COALESCE(s.code, ''),
+                COALESCE(NULLIF(TRIM(s.name), ''), '未维护供应商')
+            HAVING
+                IFNULL(SUM(CASE WHEN stk.bill_type = 101 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+                OR IFNULL(SUM(CASE WHEN stk.bill_type = 301 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+        ) t
+    </select>
+
+    <!-- 科室领用报表：期间内出退库(201/401)按科室+库房分类汇总净领用数量/金额 -->
+    <sql id="deptConsumeByCategoryWhere">
+        and (stk.del_flag = 0 or stk.del_flag is null)
+        and stk.tenant_id = #{scopedTenantId}
+        and stk.bill_type in (201, 401)
+        and stk.bill_status = 2
+        and stk.department_id is not null
+        <if test="beginDate != null"> and stk.bill_date &gt;= #{beginDate}</if>
+        <if test="endDate != null"> and stk.bill_date &lt;= #{endDate}</if>
+        <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+        <if test="departmentId != null"> AND stk.department_id = #{departmentId}</if>
+        <if test="departmentKeyword != null and departmentKeyword != ''">
+            AND (
+                COALESCE(d.code, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.referred_name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+            )
+        </if>
+        <if test="warehouseCategoryId != null and warehouseCategoryId != ''">
+            AND m.storeroom_id = #{warehouseCategoryId}
+        </if>
+    </sql>
+
+    <select id="selectDeptConsumeByCategory" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            COALESCE(NULLIF(TRIM(wc.warehouse_category_name), ''), '未分类') AS warehouse_category_name,
+            IFNULL(SUM((CASE WHEN stk.bill_type = 401 THEN -1 ELSE 1 END) * IFNULL(b.qty, 0)), 0) AS qty,
+            IFNULL(ROUND(SUM(<include refid="medicalConsumableSignedLineAmt"/>), 2), 0) AS amount
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        LEFT JOIN fd_warehouse_category wc ON wc.warehouse_category_id = m.storeroom_id
+        WHERE 1 = 1
+        <include refid="deptConsumeByCategoryWhere"/>
+        GROUP BY
+            stk.department_id,
+            COALESCE(d.code, ''),
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室'),
+            COALESCE(NULLIF(TRIM(wc.warehouse_category_name), ''), '未分类')
+        HAVING
+            IFNULL(SUM((CASE WHEN stk.bill_type = 401 THEN -1 ELSE 1 END) * IFNULL(b.qty, 0)), 0) &lt;&gt; 0
+            OR IFNULL(ROUND(SUM(<include refid="medicalConsumableSignedLineAmt"/>), 2), 0) &lt;&gt; 0
+        ORDER BY department_code ASC, warehouse_category_name ASC
+    </select>
+
+    <select id="selectDeptConsumeByCategoryTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.qty), 0) AS qty,
+            IFNULL(SUM(t.amount), 0) AS amount
+        FROM (
+            SELECT
+                IFNULL(SUM((CASE WHEN stk.bill_type = 401 THEN -1 ELSE 1 END) * IFNULL(b.qty, 0)), 0) AS qty,
+                IFNULL(ROUND(SUM(<include refid="medicalConsumableSignedLineAmt"/>), 2), 0) AS amount
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            LEFT JOIN fd_warehouse_category wc ON wc.warehouse_category_id = m.storeroom_id
+            WHERE 1 = 1
+            <include refid="deptConsumeByCategoryWhere"/>
+            GROUP BY
+                stk.department_id,
+                COALESCE(d.code, ''),
+                COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室'),
+                COALESCE(NULLIF(TRIM(wc.warehouse_category_name), ''), '未分类')
+            HAVING
+                IFNULL(SUM((CASE WHEN stk.bill_type = 401 THEN -1 ELSE 1 END) * IFNULL(b.qty, 0)), 0) &lt;&gt; 0
+                OR IFNULL(ROUND(SUM(<include refid="medicalConsumableSignedLineAmt"/>), 2), 0) &lt;&gt; 0
+        ) t
+    </select>
+
+    <!-- 科室领用汇总报表：期间内出退库(201/401)按科室汇总领用/退库/净领用 -->
+    <sql id="deptConsumeSummaryWhere">
+        and (stk.del_flag = 0 or stk.del_flag is null)
+        and stk.tenant_id = #{scopedTenantId}
+        and stk.bill_type in (201, 401)
+        and stk.bill_status = 2
+        and stk.department_id is not null
+        <if test="beginDate != null"> and stk.bill_date &gt;= #{beginDate}</if>
+        <if test="endDate != null"> and stk.bill_date &lt;= #{endDate}</if>
+        <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+        <if test="departmentId != null"> AND stk.department_id = #{departmentId}</if>
+        <if test="departmentKeyword != null and departmentKeyword != ''">
+            AND (
+                COALESCE(d.code, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.referred_name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <sql id="medicalConsumableAbsLineAmt">
+        IFNULL(b.amt,
+            IFNULL(b.qty, 0) * IFNULL(
+                IFNULL(b.unit_price,
+                    CASE WHEN b.amt IS NOT NULL AND b.qty IS NOT NULL AND b.qty &lt;&gt; 0
+                    THEN ROUND(b.amt / b.qty, 6) ELSE NULL END),
+                0))
+    </sql>
+
+    <select id="selectDeptConsumeSummary" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS consume_qty,
+            IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/> ELSE 0 END), 2), 0) AS consume_amt,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_qty,
+            IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(<include refid="medicalConsumableAbsLineAmt"/>) ELSE 0 END), 2), 0) AS return_amt,
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS net_qty,
+            IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/>
+                            ELSE -ABS(<include refid="medicalConsumableAbsLineAmt"/>) END), 2), 0) AS net_amt
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        WHERE 1 = 1
+        <include refid="deptConsumeSummaryWhere"/>
+        GROUP BY
+            stk.department_id,
+            COALESCE(d.code, ''),
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室')
+        HAVING
+            IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+            OR IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+        ORDER BY department_code ASC, department_name ASC
+    </select>
+
+    <select id="selectDeptConsumeSummaryTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.consume_qty), 0) AS consume_qty,
+            IFNULL(SUM(t.consume_amt), 0) AS consume_amt,
+            IFNULL(SUM(t.return_qty), 0) AS return_qty,
+            IFNULL(SUM(t.return_amt), 0) AS return_amt,
+            IFNULL(SUM(t.net_qty), 0) AS net_qty,
+            IFNULL(SUM(t.net_amt), 0) AS net_amt
+        FROM (
+            SELECT
+                IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) AS consume_qty,
+                IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/> ELSE 0 END), 2), 0) AS consume_amt,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) AS return_qty,
+                IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(<include refid="medicalConsumableAbsLineAmt"/>) ELSE 0 END), 2), 0) AS return_amt,
+                IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE -ABS(IFNULL(b.qty, 0)) END), 0) AS net_qty,
+                IFNULL(ROUND(SUM(CASE WHEN stk.bill_type = 201 THEN <include refid="medicalConsumableAbsLineAmt"/>
+                                ELSE -ABS(<include refid="medicalConsumableAbsLineAmt"/>) END), 2), 0) AS net_amt
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            WHERE 1 = 1
+            <include refid="deptConsumeSummaryWhere"/>
+            GROUP BY
+                stk.department_id,
+                COALESCE(d.code, ''),
+                COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室')
+            HAVING
+                IFNULL(SUM(CASE WHEN stk.bill_type = 201 THEN IFNULL(b.qty, 0) ELSE 0 END), 0) &lt;&gt; 0
+                OR IFNULL(SUM(CASE WHEN stk.bill_type = 401 THEN ABS(IFNULL(b.qty, 0)) ELSE 0 END), 0) &lt;&gt; 0
+        ) t
+    </select>
+
+    <!-- 采购购入报表（按分类）：期间内入库(RK)按供应商+库房分类汇总数量/金额 -->
+    <sql id="purchaseInboundByCategoryWhere">
+        and vsadj.tenant_id = #{scopedTenantId}
+        and vsadj.audit_date &gt;= #{beginDate}
+        and vsadj.audit_date &lt;= #{endDate}
+        and vsadj.io_type = 'RK'
+        and vsadj.material_id is not null
+        <if test="warehouseId != null"> AND vsadj.warehouse_id = #{warehouseId}</if>
+        <if test="supplerId != null"> AND vsadj.suppler_id = #{supplerId}</if>
+        <if test="supplierKeyword != null and supplierKeyword != ''">
+            AND (
+                COALESCE(vsadj.suppler_name, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(fs.name, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(fs.code, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+                OR COALESCE(fs.referred_code, '') LIKE CONCAT('%', #{supplierKeyword}, '%')
+            )
+        </if>
+        <if test="warehouseCategoryId != null and warehouseCategoryId != ''">
+            AND fm.storeroom_id = #{warehouseCategoryId}
+        </if>
+    </sql>
+
+    <select id="selectPurchaseInboundByCategory" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            vsadj.suppler_id AS supplier_id,
+            COALESCE(fs.code, '') AS supplier_code,
+            COALESCE(NULLIF(TRIM(fs.name), ''), NULLIF(TRIM(vsadj.suppler_name), ''), '未维护供应商') AS supplier_name,
+            COALESCE(NULLIF(TRIM(fw.warehouse_category_name), ''), '未分类') AS warehouse_category_name,
+            IFNULL(SUM(vsadj.io_qty), 0) AS qty,
+            IFNULL(SUM(vsadj.io_amt), 0) AS amount
+        FROM view_stock_all_detail_jxc vsadj
+        LEFT JOIN fd_supplier fs ON fs.id = vsadj.suppler_id
+        LEFT JOIN fd_material fm ON fm.id = vsadj.material_id
+        LEFT JOIN fd_warehouse_category fw ON fw.warehouse_category_id = fm.storeroom_id
+        WHERE 1 = 1
+        <include refid="purchaseInboundByCategoryWhere"/>
+        GROUP BY
+            vsadj.suppler_id,
+            COALESCE(fs.code, ''),
+            COALESCE(NULLIF(TRIM(fs.name), ''), NULLIF(TRIM(vsadj.suppler_name), ''), '未维护供应商'),
+            COALESCE(NULLIF(TRIM(fw.warehouse_category_name), ''), '未分类')
+        HAVING IFNULL(SUM(vsadj.io_qty), 0) &lt;&gt; 0 OR IFNULL(SUM(vsadj.io_amt), 0) &lt;&gt; 0
+        ORDER BY supplier_code ASC, warehouse_category_name ASC
+    </select>
+
+    <select id="selectPurchaseInboundByCategoryTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.qty), 0) AS qty,
+            IFNULL(SUM(t.amount), 0) AS amount
+        FROM (
+            SELECT
+                IFNULL(SUM(vsadj.io_qty), 0) AS qty,
+                IFNULL(SUM(vsadj.io_amt), 0) AS amount
+            FROM view_stock_all_detail_jxc vsadj
+            LEFT JOIN fd_supplier fs ON fs.id = vsadj.suppler_id
+            LEFT JOIN fd_material fm ON fm.id = vsadj.material_id
+            LEFT JOIN fd_warehouse_category fw ON fw.warehouse_category_id = fm.storeroom_id
+            WHERE 1 = 1
+            <include refid="purchaseInboundByCategoryWhere"/>
+            GROUP BY
+                vsadj.suppler_id,
+                COALESCE(fs.code, ''),
+                COALESCE(NULLIF(TRIM(fs.name), ''), NULLIF(TRIM(vsadj.suppler_name), ''), '未维护供应商'),
+                COALESCE(NULLIF(TRIM(fw.warehouse_category_name), ''), '未分类')
+            HAVING IFNULL(SUM(vsadj.io_qty), 0) &lt;&gt; 0 OR IFNULL(SUM(vsadj.io_amt), 0) &lt;&gt; 0
         ) t
     </select>
 

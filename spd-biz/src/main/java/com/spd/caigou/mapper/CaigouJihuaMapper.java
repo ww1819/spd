@@ -171,8 +171,9 @@ public interface CaigouJihuaMapper
      * 查询月结初始化列表
      * @return
      */
-    List<Map<String, Object>> selectMonthInitDataList(@Param("beginDate") String beginDate,@Param("endDate") String endDate,
-                                                      @Param("toStatDate") String toStatDate,@Param("toEndDate") String toEndDate);
+    List<Map<String, Object>> selectMonthInitDataList(@Param("beginDate") String beginDate, @Param("endDate") String endDate,
+                                                      @Param("toStatDate") String toStatDate, @Param("toEndDate") String toEndDate,
+                                                      @Param("warehouseId") Long warehouseId);
 
     /**
      * 月结处理

@@ -2932,6 +2932,70 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     }
 
     @Override
+    public List<Map<String, Object>> selectPurchaseInboundByCategory(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectPurchaseInboundByCategory(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectPurchaseInboundByCategoryTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectPurchaseInboundByCategoryTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectPurchaseInboundBySupplier(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectPurchaseInboundBySupplier(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectPurchaseInboundBySupplierTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectPurchaseInboundBySupplierTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectDeptConsumeByCategory(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectDeptConsumeByCategory(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectDeptConsumeByCategoryTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectDeptConsumeByCategoryTotal(stkIoBill);
+    }
+
+    @Override
+    public List<Map<String, Object>> selectDeptConsumeSummary(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectDeptConsumeSummary(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectDeptConsumeSummaryTotal(StkIoBill stkIoBill) {
+        if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
+            stkIoBill.setTenantId(SecurityUtils.getCustomerId());
+        }
+        return stkIoBillMapper.selectDeptConsumeSummaryTotal(stkIoBill);
+    }
+
+    @Override
     public List<com.spd.warehouse.domain.StkMaterialUsageRankVo> selectMaterialUsageRank(StkIoBill stkIoBill) {
         if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
             stkIoBill.setTenantId(SecurityUtils.getCustomerId());
@@ -2957,8 +3021,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     }
 
     @Override
-    public List<Map<String, Object>> selectMonthInitDataList(String beginDate,String endDate,String toStatDate,String toEndDate) {
-        return stkIoBillMapper.selectMonthInitDataList(beginDate,endDate,toStatDate,toEndDate);
+    public List<Map<String, Object>> selectMonthInitDataList(String beginDate, String endDate, String toStatDate, String toEndDate, Long warehouseId) {
+        return stkIoBillMapper.selectMonthInitDataList(beginDate, endDate, toStatDate, toEndDate, warehouseId);
     }
 
     @Override
