@@ -491,6 +491,24 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         where m.code = #{code} and (m.del_flag = 0 or m.del_flag is null) and m.tenant_id = #{tenantId}
         limit 1
     </select>
+    <select id="selectExistingCodesByTenant" resultType="java.lang.String">
+        select m.code from fd_material m
+        where m.tenant_id = #{tenantId}
+          and (m.del_flag = 0 or m.del_flag is null)
+          and m.code in
+        <foreach collection="codes" item="c" open="(" separator="," close=")">
+            #{c}
+        </foreach>
+    </select>
+    <select id="selectExistingHisIdsByTenant" resultType="java.lang.String">
+        select m.his_id from fd_material m
+        where m.tenant_id = #{tenantId}
+          and (m.del_flag = 0 or m.del_flag is null)
+          and m.his_id in
+        <foreach collection="hisIds" item="h" open="(" separator="," close=")">
+            #{h}
+        </foreach>
+    </select>
     <!-- 衡水三院 GZ/DZ/SJ+5位：按租户取最大数字后缀（含停用，排除已删） -->
     <select id="selectMaxHsPrefixCodeNum" resultType="java.lang.Integer">
         select max(cast(substring(m.code, char_length(#{prefix}) + 1) as unsigned))

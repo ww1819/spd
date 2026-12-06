@@ -7,12 +7,18 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.io.IOUtils;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
+import com.spd.common.exception.ServiceException;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -965,6 +971,15 @@ public class FdMaterialController extends BaseController
     private static final String MATERIAL_IMPORT_ADD_TEMPLATE = "excel/material_import_add_template.xlsx";
     /** V2.1：第 1–2 行为标题/分组，第 3 行为列名 */
     private static final int MATERIAL_IMPORT_ADD_TITLE_NUM = 2;
+    private static final String MATERIAL_IMPORT_TEMPLATE_MISMATCH_MSG = "请核对模板，无法解析！";
+    /** 新增导入：系统下载模板必备表头前缀（第 3 行），不用宽松别名 */
+    private static final String[] MATERIAL_IMPORT_ADD_REQUIRED_HEADER_PREFIXES = {
+        "1产品编码", "2产品名称", "5单位", "9库房分类编码", "10财务分类编码", "11生产厂家", "12供应商"
+    };
+    /** 更新导入：系统导出模板必备表头 */
+    private static final String[] MATERIAL_IMPORT_UPDATE_REQUIRED_HEADERS = {
+        "耗材编码", "耗材名称", "生产厂家", "UDI码"
+    };
 
     /** 耗材档案新增导入模板（医疗物资耗材基础字典导入模板V2.1；下载时清除单元格输入限制） */
     @PreAuthorize("@ss.hasPermi('foundation:material:import')")
@@ -1039,6 +1054,7 @@ public class FdMaterialController extends BaseController
     public AjaxResult importAddValidate(MultipartFile file) throws Exception
     {
         ZqTcmMasterDataGuard.assertManualCreateAllowed();
+        assertMaterialImportAddTemplate(file);
         ExcelUtil<MaterialImportAddDto> util = new ExcelUtil<>(MaterialImportAddDto.class);
         List<MaterialImportAddDto> list = util.importExcel(file.getInputStream(), MATERIAL_IMPORT_ADD_TITLE_NUM);
         Map<String, Object> data = fdMaterialService.validateMaterialImportAdd(list);
@@ -1054,6 +1070,7 @@ public class FdMaterialController extends BaseController
     @PostMapping("/importUpdateValidate")
     public AjaxResult importUpdateValidate(MultipartFile file) throws Exception
     {
+        assertMaterialImportUpdateTemplate(file);
         ExcelUtil<MaterialImportUpdateDto> util = new ExcelUtil<>(MaterialImportUpdateDto.class);
         List<MaterialImportUpdateDto> list = util.importExcel(file.getInputStream());
         Map<String, Object> data = fdMaterialService.validateMaterialImportUpdate(list);
@@ -1071,6 +1088,7 @@ public class FdMaterialController extends BaseController
         @RequestParam(value = "confirm", defaultValue = "false") boolean confirm) throws Exception
     {
         ZqTcmMasterDataGuard.assertManualCreateAllowed();
+        assertMaterialImportAddTemplate(file);
         ExcelUtil<MaterialImportAddDto> util = new ExcelUtil<>(MaterialImportAddDto.class);
         List<MaterialImportAddDto> list = util.importExcel(file.getInputStream(), MATERIAL_IMPORT_ADD_TITLE_NUM);
         String operName = getUserIdStr();
@@ -1084,11 +1102,87 @@ public class FdMaterialController extends BaseController
     public AjaxResult importUpdateData(MultipartFile file,
         @RequestParam(value = "confirm", defaultValue = "false") boolean confirm) throws Exception
     {
+        assertMaterialImportUpdateTemplate(file);
         ExcelUtil<MaterialImportUpdateDto> util = new ExcelUtil<>(MaterialImportUpdateDto.class);
         List<MaterialImportUpdateDto> list = util.importExcel(file.getInputStream());
         String operName = getUserIdStr();
         String message = fdMaterialService.importMaterialImportUpdate(list, operName, confirm);
         return AjaxResult.success(message, ExcelUtil.buildImportCommitSummaryMap(list != null ? list.size() : 0));
+    }
+
+    /** 仅接受系统「下载模板」的 V2.1 表头，拒绝其它产品目录/自建表 */
+    private void assertMaterialImportAddTemplate(MultipartFile file) throws Exception
+    {
+        assertMaterialImportTemplateHeaders(file, MATERIAL_IMPORT_ADD_TITLE_NUM,
+            MATERIAL_IMPORT_ADD_REQUIRED_HEADER_PREFIXES, true);
+    }
+
+    /** 仅接受系统「导出待完善档案」模板表头 */
+    private void assertMaterialImportUpdateTemplate(MultipartFile file) throws Exception
+    {
+        assertMaterialImportTemplateHeaders(file, 0, MATERIAL_IMPORT_UPDATE_REQUIRED_HEADERS, false);
+    }
+
+    private void assertMaterialImportTemplateHeaders(MultipartFile file, int headerRowIndex,
+        String[] required, boolean prefixMatch) throws Exception
+    {
+        if (file == null || file.isEmpty())
+        {
+            throw new ServiceException(MATERIAL_IMPORT_TEMPLATE_MISMATCH_MSG);
+        }
+        try (InputStream in = file.getInputStream(); Workbook wb = WorkbookFactory.create(in))
+        {
+            Sheet sheet = wb.getNumberOfSheets() > 0 ? wb.getSheetAt(0) : null;
+            if (sheet == null)
+            {
+                throw new ServiceException(MATERIAL_IMPORT_TEMPLATE_MISMATCH_MSG);
+            }
+            Row headerRow = sheet.getRow(headerRowIndex);
+            if (headerRow == null)
+            {
+                throw new ServiceException(MATERIAL_IMPORT_TEMPLATE_MISMATCH_MSG);
+            }
+            DataFormatter fmt = new DataFormatter();
+            Set<String> headers = new HashSet<>();
+            short last = headerRow.getLastCellNum();
+            for (int i = 0; i < last; i++)
+            {
+                Cell cell = headerRow.getCell(i);
+                if (cell == null)
+                {
+                    continue;
+                }
+                String v = StringUtils.trim(fmt.formatCellValue(cell));
+                if (StringUtils.isNotEmpty(v))
+                {
+                    headers.add(v);
+                }
+            }
+            for (String need : required)
+            {
+                boolean ok = false;
+                for (String h : headers)
+                {
+                    if (prefixMatch)
+                    {
+                        if (h.equals(need) || h.startsWith(need))
+                        {
+                            ok = true;
+                            break;
+                        }
+                    }
+                    else if (h.equals(need))
+                    {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok)
+                {
+                    throw new ServiceException(MATERIAL_IMPORT_TEMPLATE_MISMATCH_MSG);
+                }
+            }
+        }
     }
 
     /**

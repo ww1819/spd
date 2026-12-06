@@ -61,6 +61,16 @@ public interface FdMaterialMapper
     FdMaterial selectFdMaterialByTenantAndCode(@Param("tenantId") String tenantId, @Param("code") String code);
 
     /**
+     * 批量：租户下已存在的耗材编码（未删除）
+     */
+    List<String> selectExistingCodesByTenant(@Param("tenantId") String tenantId, @Param("codes") List<String> codes);
+
+    /**
+     * 批量：租户下已存在的 HIS 系统 ID（未删除）
+     */
+    List<String> selectExistingHisIdsByTenant(@Param("tenantId") String tenantId, @Param("hisIds") List<String> hisIds);
+
+    /**
      * 衡水三院前缀编码：取租户下「前缀+5位数字」未删除档案的最大序号（含停用）。
      *
      * @return 最大序号；无匹配时 null
