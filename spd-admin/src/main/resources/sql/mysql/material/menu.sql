@@ -8853,3 +8853,18 @@ SET menu_type = 'C',
 WHERE menu_id = 1506
   AND (IFNULL(component, '') = '' OR component <> 'datacenter/hospitalOutbound/index' OR menu_type <> 'C');
 /
+
+-- 科室年度领用：原「耗材领用收入同比」改为页面（可重复执行）
+UPDATE sys_menu
+SET menu_name = '科室年度领用',
+    menu_type = 'C',
+    path = 'deptAnnualConsume',
+    component = 'datacenter/deptAnnualConsume/index',
+    is_frame = 1,
+    is_cache = 0,
+    perms = 'datacenter:deptAnnualConsume:list',
+    update_by = '1',
+    update_time = NOW()
+WHERE menu_id = 1514
+  AND (menu_name <> '科室年度领用' OR IFNULL(component, '') <> 'datacenter/deptAnnualConsume/index' OR menu_type <> 'C');
+/

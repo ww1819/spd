@@ -440,6 +440,12 @@ public interface StkIoBillMapper
     List<Map<String, Object>> selectHospitalDeptConsumeRank(StkIoBill stkIoBill);
     Map<String, Object> selectHospitalDeptConsumeRankTotal(StkIoBill stkIoBill);
 
+    /** 科室年度领用（按月金额） */
+    List<Map<String, Object>> selectDeptAnnualConsume(StkIoBill stkIoBill);
+
+    /** 科室年度领用合计 */
+    Map<String, Object> selectDeptAnnualConsumeTotal(StkIoBill stkIoBill);
+
     /**
      * 耗材使用排名（出/退库净出库按耗材汇总）
      */

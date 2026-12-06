@@ -3110,6 +3110,18 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     }
 
     @Override
+    public List<Map<String, Object>> selectDeptAnnualConsume(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectDeptAnnualConsume(stkIoBill);
+    }
+
+    @Override
+    public Map<String, Object> selectDeptAnnualConsumeTotal(StkIoBill stkIoBill) {
+        fillTenantId(stkIoBill);
+        return stkIoBillMapper.selectDeptAnnualConsumeTotal(stkIoBill);
+    }
+
+    @Override
     public List<com.spd.warehouse.domain.StkMaterialUsageRankVo> selectMaterialUsageRank(StkIoBill stkIoBill) {
         if (stkIoBill != null && StringUtils.isEmpty(stkIoBill.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
             stkIoBill.setTenantId(SecurityUtils.getCustomerId());

@@ -3873,6 +3873,109 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         ) t
     </select>
 
+    <!-- 科室年度领用：按科室汇总全年各月净领用金额（201/401） -->
+    <sql id="deptAnnualConsumeWhere">
+        and (stk.del_flag = 0 or stk.del_flag is null)
+        and stk.tenant_id = #{scopedTenantId}
+        and stk.bill_status = 2
+        and stk.bill_type in (201, 401)
+        and stk.department_id is not null
+        <if test="beginDate != null"> and stk.bill_date &gt;= #{beginDate}</if>
+        <if test="endDate != null"> and stk.bill_date &lt;= #{endDate}</if>
+        <if test="warehouseId != null"> AND stk.warehouse_id = #{warehouseId}</if>
+        <if test="departmentId != null"> AND stk.department_id = #{departmentId}</if>
+        <if test="warehouseCategoryId != null and warehouseCategoryId != ''">
+            AND m.storeroom_id = #{warehouseCategoryId}
+        </if>
+        <if test="departmentKeyword != null and departmentKeyword != ''">
+            AND (
+                COALESCE(d.code, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+                OR COALESCE(d.referred_name, '') LIKE CONCAT('%', #{departmentKeyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <sql id="deptAnnualConsumeMonthAmt">
+        IFNULL(ROUND(SUM(CASE WHEN MONTH(stk.bill_date) = ${m}
+            THEN (CASE WHEN stk.bill_type = 401 THEN -1 ELSE 1 END) * <include refid="medicalConsumableAbsLineAmt"/>
+            ELSE 0 END), 2), 0)
+    </sql>
+
+    <select id="selectDeptAnnualConsume" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            stk.department_id AS department_id,
+            COALESCE(d.code, '') AS department_code,
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室') AS department_name,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="1"/></include> AS month_01,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="2"/></include> AS month_02,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="3"/></include> AS month_03,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="4"/></include> AS month_04,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="5"/></include> AS month_05,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="6"/></include> AS month_06,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="7"/></include> AS month_07,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="8"/></include> AS month_08,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="9"/></include> AS month_09,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="10"/></include> AS month_10,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="11"/></include> AS month_11,
+            <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="12"/></include> AS month_12
+        FROM stk_io_bill stk
+        INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+        INNER JOIN fd_material m ON m.id = b.material_id
+        LEFT JOIN fd_department d ON d.id = stk.department_id
+        WHERE 1 = 1
+        <include refid="deptAnnualConsumeWhere"/>
+        GROUP BY
+            stk.department_id,
+            COALESCE(d.code, ''),
+            COALESCE(NULLIF(TRIM(d.name), ''), '未维护科室')
+        HAVING
+            month_01 &lt;&gt; 0 OR month_02 &lt;&gt; 0 OR month_03 &lt;&gt; 0 OR month_04 &lt;&gt; 0
+            OR month_05 &lt;&gt; 0 OR month_06 &lt;&gt; 0 OR month_07 &lt;&gt; 0 OR month_08 &lt;&gt; 0
+            OR month_09 &lt;&gt; 0 OR month_10 &lt;&gt; 0 OR month_11 &lt;&gt; 0 OR month_12 &lt;&gt; 0
+        ORDER BY department_code ASC, department_name ASC
+    </select>
+
+    <select id="selectDeptAnnualConsumeTotal" parameterType="StkIoBill" resultType="java.util.HashMap">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        SELECT
+            IFNULL(SUM(t.month_01), 0) AS month_01,
+            IFNULL(SUM(t.month_02), 0) AS month_02,
+            IFNULL(SUM(t.month_03), 0) AS month_03,
+            IFNULL(SUM(t.month_04), 0) AS month_04,
+            IFNULL(SUM(t.month_05), 0) AS month_05,
+            IFNULL(SUM(t.month_06), 0) AS month_06,
+            IFNULL(SUM(t.month_07), 0) AS month_07,
+            IFNULL(SUM(t.month_08), 0) AS month_08,
+            IFNULL(SUM(t.month_09), 0) AS month_09,
+            IFNULL(SUM(t.month_10), 0) AS month_10,
+            IFNULL(SUM(t.month_11), 0) AS month_11,
+            IFNULL(SUM(t.month_12), 0) AS month_12
+        FROM (
+            SELECT
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="1"/></include> AS month_01,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="2"/></include> AS month_02,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="3"/></include> AS month_03,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="4"/></include> AS month_04,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="5"/></include> AS month_05,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="6"/></include> AS month_06,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="7"/></include> AS month_07,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="8"/></include> AS month_08,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="9"/></include> AS month_09,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="10"/></include> AS month_10,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="11"/></include> AS month_11,
+                <include refid="deptAnnualConsumeMonthAmt"><property name="m" value="12"/></include> AS month_12
+            FROM stk_io_bill stk
+            INNER JOIN stk_io_bill_entry b ON b.paren_id = stk.id AND (b.del_flag IS NULL OR b.del_flag != 1)
+            INNER JOIN fd_material m ON m.id = b.material_id
+            LEFT JOIN fd_department d ON d.id = stk.department_id
+            WHERE 1 = 1
+            <include refid="deptAnnualConsumeWhere"/>
+            GROUP BY stk.department_id
+        ) t
+    </select>
+
     <!-- 采购购入报表（按分类）：期间内入库(RK)按供应商+库房分类汇总数量/金额 -->
     <sql id="purchaseInboundByCategoryWhere">
         and vsadj.tenant_id = #{scopedTenantId}

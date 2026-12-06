@@ -284,6 +284,10 @@ public interface IStkIoBillService
     List<Map<String, Object>> selectHospitalDeptConsumeRank(StkIoBill stkIoBill);
     Map<String, Object> selectHospitalDeptConsumeRankTotal(StkIoBill stkIoBill);
 
+    List<Map<String, Object>> selectDeptAnnualConsume(StkIoBill stkIoBill);
+
+    Map<String, Object> selectDeptAnnualConsumeTotal(StkIoBill stkIoBill);
+
     /**
      * 耗材使用排名（出/退库净出库按耗材汇总）
      */
