@@ -29,6 +29,9 @@ public class FinInvoiceServiceImpl implements IFinInvoiceService {
         if (query != null && StringUtils.isEmpty(query.getTenantId()) && StringUtils.isNotEmpty(SecurityUtils.getCustomerId())) {
             query.setTenantId(SecurityUtils.getCustomerId());
         }
+        if (query != null && query.getReviewedOnly() != null && query.getReviewedOnly() == 1) {
+            return finInvoiceMapper.selectReviewedInboundList(query);
+        }
         return finInvoiceMapper.selectList(query);
     }
 

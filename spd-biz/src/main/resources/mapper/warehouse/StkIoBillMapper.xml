@@ -38,6 +38,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="invoiceNumber"    column="invoice_number"    />
         <result property="invoiceAmount"    column="invoice_amount"    />
         <result property="invoiceTime"    column="invoice_time"    />
+        <result property="reviewStatus"    column="review_status"    />
+        <result property="reviewBy"    column="review_by"    />
+        <result property="reviewByName"    column="review_by_name"    />
+        <result property="reviewDate"    column="review_date"    />
+        <result property="transferStatus"    column="transfer_status"    />
+        <result property="transferBy"    column="transfer_by"    />
+        <result property="transferByName"    column="transfer_by_name"    />
+        <result property="transferDate"    column="transfer_date"    />
         <result property="proPerson"    column="pro_person"    />
         <result property="returnReason"    column="return_reason"    />
         <result property="isMonthInit"    column="is_month_init"    />
@@ -292,7 +300,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select stk.id, stk.bill_no, stk.ref_bill_no, stk.suppler_id stkSupplierId, stk.bill_date, stk.warehouse_id, stk.department_id,
 				stk.bill_status, stk.user_id stk_user_id, stk.bill_type, stk.del_flag, stk.tenant_id, stk.delete_by, stk.delete_time, stk.settlement_type, stk.audit_date, stk.create_by, stk.create_time,
 				stk.update_by, stk.update_time, stk.remark,stk.del_person,stk.telephone,stk.recipient_name,stk.total_amount,stk.invoice_number,stk.invoice_amount,
-				stk.invoice_time,stk.pro_person,stk.return_reason,stk.is_month_init,stk.receipt_confirm_status,stk.audit_by,
+				stk.invoice_time,stk.review_status,stk.review_by,stk.review_by_name,stk.review_date,stk.transfer_status,stk.transfer_by,stk.transfer_by_name,stk.transfer_date,stk.pro_person,stk.return_reason,stk.is_month_init,stk.receipt_confirm_status,stk.audit_by,
 				stk.his_in_stock_status,stk.his_storage_dept_id,stk.his_pharmacy_dept_id,stk.his_spd_main_id,
 				stk.his_save_correlation_flag,stk.his_is_return_to_supplier,
 				stk.his_push_status,stk.his_push_msg,stk.his_push_time,stk.his_trace_id,stk.print_date,stk.print_person,
@@ -1435,7 +1443,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 a.delivery_ref_warehouse_id, a.delivery_ref_warehouse_name, a.delivery_ref_supplier_id,
                 a.delivery_ref_supplier_name, a.delivery_ref_dept_id, a.delivery_ref_dept_name,
                 a.del_person,a.telephone,a.recipient_name,a.total_amount,a.invoice_number,a.invoice_amount,
-				a.invoice_time,a.pro_person,a.return_reason,a.is_month_init,a.receipt_confirm_status,a.audit_by,
+				a.invoice_time,a.review_status,a.review_by,a.review_by_name,a.review_date,a.transfer_status,a.transfer_by,a.transfer_by_name,a.transfer_date,a.pro_person,a.return_reason,a.is_month_init,a.receipt_confirm_status,a.audit_by,
                 a.his_in_stock_status,a.his_storage_dept_id,a.his_pharmacy_dept_id,a.his_spd_main_id,
                 a.his_save_correlation_flag,a.his_is_return_to_supplier,
                 a.his_push_status,a.his_push_msg,a.his_push_time,a.his_trace_id,a.print_date,a.print_person,
@@ -1520,6 +1528,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="invoiceNumber != null">invoice_number,</if>
             <if test="invoiceAmount != null">invoice_amount,</if>
             <if test="invoiceTime != null">invoice_time,</if>
+            <if test="reviewStatus != null">review_status,</if>
+            <if test="reviewBy != null">review_by,</if>
+            <if test="reviewByName != null">review_by_name,</if>
+            <if test="reviewDate != null">review_date,</if>
             <if test="proPerson != null">pro_person,</if>
             <if test="returnReason != null and returnReason != ''">return_reason,</if>
             <if test="isMonthInit != null">is_month_init,</if>
@@ -1566,6 +1578,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="invoiceNumber != null">#{invoiceNumber},</if>
             <if test="invoiceAmount != null">#{invoiceAmount},</if>
             <if test="invoiceTime != null">#{invoiceTime},</if>
+            <if test="reviewStatus != null">#{reviewStatus},</if>
+            <if test="reviewBy != null">#{reviewBy},</if>
+            <if test="reviewByName != null">#{reviewByName},</if>
+            <if test="reviewDate != null">#{reviewDate},</if>
             <if test="proPerson != null">#{proPerson},</if>
             <if test="returnReason != null and returnReason != ''">#{returnReason},</if>
             <if test="isMonthInit != null">#{isMonthInit},</if>
@@ -1616,6 +1632,14 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="invoiceNumber != null">invoice_number = #{invoiceNumber},</if>
             <if test="invoiceAmount != null">invoice_amount = #{invoiceAmount},</if>
             <if test="invoiceTime != null">invoice_time = #{invoiceTime},</if>
+            <if test="reviewStatus != null">review_status = #{reviewStatus},</if>
+            <if test="reviewBy != null">review_by = #{reviewBy},</if>
+            <if test="reviewByName != null">review_by_name = #{reviewByName},</if>
+            <if test="reviewDate != null">review_date = #{reviewDate},</if>
+            <if test="transferStatus != null">transfer_status = #{transferStatus},</if>
+            <if test="transferBy != null">transfer_by = #{transferBy},</if>
+            <if test="transferByName != null">transfer_by_name = #{transferByName},</if>
+            <if test="transferDate != null">transfer_date = #{transferDate},</if>
             <if test="proPerson != null">pro_person = #{proPerson},</if>
             <if test="returnReason != null and returnReason != ''">return_reason = #{returnReason},</if>
             <if test="isMonthInit != null">is_month_init = #{isMonthInit},</if>

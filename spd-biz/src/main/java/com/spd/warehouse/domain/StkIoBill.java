@@ -179,6 +179,30 @@ public class StkIoBill extends BaseEntity
     @Excel(name = "发票时间")
     private String invoiceTime;
 
+    /** 发票复核状态 0未复核 1已复核 */
+    private Integer reviewStatus;
+
+    /** 发票复核人账号 */
+    private String reviewBy;
+
+    /** 发票复核人姓名 */
+    private String reviewByName;
+
+    /** 发票复核时间 */
+    private String reviewDate;
+
+    /** 发票移交状态 0未移交 1已移交 */
+    private Integer transferStatus;
+
+    /** 发票移交人账号 */
+    private String transferBy;
+
+    /** 发票移交人姓名 */
+    private String transferByName;
+
+    /** 发票移交时间 */
+    private String transferDate;
+
     /** 采购员 */
     @Excel(name = "采购员")
     private Long proPerson;
@@ -897,6 +921,70 @@ public class StkIoBill extends BaseEntity
         this.invoiceTime = invoiceTime;
     }
 
+    public Integer getReviewStatus() {
+        return reviewStatus;
+    }
+
+    public void setReviewStatus(Integer reviewStatus) {
+        this.reviewStatus = reviewStatus;
+    }
+
+    public String getReviewBy() {
+        return reviewBy;
+    }
+
+    public void setReviewBy(String reviewBy) {
+        this.reviewBy = reviewBy;
+    }
+
+    public String getReviewByName() {
+        return reviewByName;
+    }
+
+    public void setReviewByName(String reviewByName) {
+        this.reviewByName = reviewByName;
+    }
+
+    public String getReviewDate() {
+        return reviewDate;
+    }
+
+    public void setReviewDate(String reviewDate) {
+        this.reviewDate = reviewDate;
+    }
+
+    public Integer getTransferStatus() {
+        return transferStatus;
+    }
+
+    public void setTransferStatus(Integer transferStatus) {
+        this.transferStatus = transferStatus;
+    }
+
+    public String getTransferBy() {
+        return transferBy;
+    }
+
+    public void setTransferBy(String transferBy) {
+        this.transferBy = transferBy;
+    }
+
+    public String getTransferByName() {
+        return transferByName;
+    }
+
+    public void setTransferByName(String transferByName) {
+        this.transferByName = transferByName;
+    }
+
+    public String getTransferDate() {
+        return transferDate;
+    }
+
+    public void setTransferDate(String transferDate) {
+        this.transferDate = transferDate;
+    }
+
     public Long getProPerson() {
         return proPerson;
     }
@@ -977,6 +1065,10 @@ public class StkIoBill extends BaseEntity
             .append("invoiceNumber", getInvoiceNumber())
             .append("invoiceAmount", getInvoiceAmount())
             .append("invoiceTime", getInvoiceTime())
+            .append("reviewStatus", getReviewStatus())
+            .append("reviewBy", getReviewBy())
+            .append("reviewByName", getReviewByName())
+            .append("reviewDate", getReviewDate())
                 .append("proPerson", getProPerson())
                 .append("returnReason", getReturnReason())
                 .append("isMonthInit", getIsMonthInit())

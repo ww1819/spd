@@ -43,8 +43,34 @@ public class FinInvoice extends BaseEntity {
     private Long supplierId;
     /** 供应商名称（关联查询，不持久化） */
     private String supplierName;
+    /** 入库单号（发票流转） */
+    private String billNo;
+    /** 仓库ID（发票流转检索） */
+    private Long warehouseId;
+    /** 仓库名称（发票流转） */
+    private String warehouseName;
+    /** 复核人 */
+    private String reviewByName;
+    /** 复核日期 */
+    private String reviewDate;
+    /** 经办人 */
+    private String handlerName;
+    /** 移交状态 0未移交 1已移交 */
+    private Integer transferStatus;
+    /** 移交人 */
+    private String transferByName;
+    /** 移交日期 */
+    private String transferDate;
     /** 审核状态 0=待审核 1=已审核 */
     private Integer auditStatus;
+    /** 1=仅查询已复核入库的发票（发票流转） */
+    private Integer reviewedOnly;
+    /** 日期条件：invoice 开票日期，audit 复核/审核日期 */
+    private String dateQueryType;
+    /** 起始日期 */
+    private String beginDate;
+    /** 截止日期 */
+    private String endDate;
     /** 审核人 */
     private String auditBy;
     /** 审核时间 */
@@ -86,8 +112,34 @@ public class FinInvoice extends BaseEntity {
     public void setSupplierId(Long supplierId) { this.supplierId = supplierId; }
     public String getSupplierName() { return supplierName; }
     public void setSupplierName(String supplierName) { this.supplierName = supplierName; }
+    public String getBillNo() { return billNo; }
+    public void setBillNo(String billNo) { this.billNo = billNo; }
+    public Long getWarehouseId() { return warehouseId; }
+    public void setWarehouseId(Long warehouseId) { this.warehouseId = warehouseId; }
+    public String getWarehouseName() { return warehouseName; }
+    public void setWarehouseName(String warehouseName) { this.warehouseName = warehouseName; }
+    public String getReviewByName() { return reviewByName; }
+    public void setReviewByName(String reviewByName) { this.reviewByName = reviewByName; }
+    public String getReviewDate() { return reviewDate; }
+    public void setReviewDate(String reviewDate) { this.reviewDate = reviewDate; }
+    public String getHandlerName() { return handlerName; }
+    public void setHandlerName(String handlerName) { this.handlerName = handlerName; }
+    public Integer getTransferStatus() { return transferStatus; }
+    public void setTransferStatus(Integer transferStatus) { this.transferStatus = transferStatus; }
+    public String getTransferByName() { return transferByName; }
+    public void setTransferByName(String transferByName) { this.transferByName = transferByName; }
+    public String getTransferDate() { return transferDate; }
+    public void setTransferDate(String transferDate) { this.transferDate = transferDate; }
     public Integer getAuditStatus() { return auditStatus; }
     public void setAuditStatus(Integer auditStatus) { this.auditStatus = auditStatus; }
+    public Integer getReviewedOnly() { return reviewedOnly; }
+    public void setReviewedOnly(Integer reviewedOnly) { this.reviewedOnly = reviewedOnly; }
+    public String getDateQueryType() { return dateQueryType; }
+    public void setDateQueryType(String dateQueryType) { this.dateQueryType = dateQueryType; }
+    public String getBeginDate() { return beginDate; }
+    public void setBeginDate(String beginDate) { this.beginDate = beginDate; }
+    public String getEndDate() { return endDate; }
+    public void setEndDate(String endDate) { this.endDate = endDate; }
     public String getAuditBy() { return auditBy; }
     public void setAuditBy(String auditBy) { this.auditBy = auditBy; }
     public Date getAuditTime() { return auditTime; }

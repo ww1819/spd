@@ -17,6 +17,15 @@
         <result property="sellerTaxNo" column="seller_tax_no"/>
         <result property="supplierId" column="supplier_id"/>
         <result property="supplierName" column="supplier_name"/>
+        <result property="billNo" column="bill_no"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="warehouseName" column="warehouse_name"/>
+        <result property="reviewByName" column="review_by_name"/>
+        <result property="reviewDate" column="review_date"/>
+        <result property="handlerName" column="handler_name"/>
+        <result property="transferStatus" column="transfer_status"/>
+        <result property="transferByName" column="transfer_by_name"/>
+        <result property="transferDate" column="transfer_date"/>
         <result property="auditStatus" column="audit_status"/>
         <result property="auditBy" column="audit_by"/>
         <result property="auditByName"    column="audit_by_name"    />
@@ -64,6 +73,56 @@
             <if test="params != null and params.endTime != null">and f.invoice_date &lt;= #{params.endTime}</if>
         </where>
         order by f.invoice_date desc, f.create_time desc, f.id desc
+    </select>
+
+    <select id="selectReviewedInboundList" resultMap="FinInvoiceResult">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select cast(stk.id as char) id, stk.tenant_id,
+               stk.invoice_number invoice_no, null invoice_code,
+               case when stk.invoice_time is null or trim(stk.invoice_time) = '' then null
+                    else cast(left(replace(stk.invoice_time, '/', '-'), 10) as date) end invoice_date,
+               cast(nullif(trim(stk.invoice_amount), '') as decimal(18,6)) amount,
+               null tax_amount, stk.total_amount,
+               null buyer_name, null buyer_tax_no, null seller_name, null seller_tax_no,
+               stk.suppler_id supplier_id, s.name supplier_name,
+               stk.bill_no, stk.warehouse_id, w.name warehouse_name,
+               stk.review_by_name, stk.review_date,
+               coalesce(nullif(trim(stk.create_by_name), ''), cu.nick_name, cu.user_name, stk.create_by) handler_name,
+               coalesce(stk.transfer_status, 0) transfer_status,
+               stk.transfer_by_name, stk.transfer_date,
+               1 audit_status, stk.review_by_name audit_by,
+               case when stk.review_date is null or trim(stk.review_date) = '' then null
+                    else cast(stk.review_date as datetime) end audit_time,
+               0 del_flag, null delete_by, null delete_time,
+               stk.remark, stk.create_by, stk.create_time, stk.update_by, stk.update_time
+        from stk_io_bill stk
+        left join fd_supplier s on stk.suppler_id = s.id
+        left join fd_warehouse w on stk.warehouse_id = w.id
+        left join sys_user cu on stk.create_by = cu.user_id
+        where (stk.del_flag is null or stk.del_flag != 1)
+          and stk.tenant_id = #{scopedTenantId}
+          and stk.bill_type = 101
+          and stk.bill_status = 2
+          and stk.review_status = 1
+          and stk.invoice_number is not null
+          and trim(stk.invoice_number) != ''
+          <include refid="com.spd.warehouse.mapper.StkIoBillMapper.stkIoBillDepartmentScopeFilter"/>
+          <if test="invoiceNo != null and invoiceNo != ''">and stk.invoice_number like concat('%', #{invoiceNo}, '%')</if>
+          <if test="billNo != null and billNo != ''">and stk.bill_no like concat('%', #{billNo}, '%')</if>
+          <if test="warehouseId != null">and stk.warehouse_id = #{warehouseId}</if>
+          <if test="supplierId != null">and stk.suppler_id = #{supplierId}</if>
+          <if test="transferStatus != null">and coalesce(stk.transfer_status, 0) = #{transferStatus}</if>
+          <choose>
+            <when test="dateQueryType != null and dateQueryType == 'audit'">
+              <if test="beginDate != null and beginDate != ''">and left(stk.review_date, 10) &gt;= left(#{beginDate}, 10)</if>
+              <if test="endDate != null and endDate != ''">and left(stk.review_date, 10) &lt;= left(#{endDate}, 10)</if>
+            </when>
+            <otherwise>
+              <if test="beginDate != null and beginDate != ''">and left(replace(stk.invoice_time, '/', '-'), 10) &gt;= left(#{beginDate}, 10)</if>
+              <if test="endDate != null and endDate != ''">and left(replace(stk.invoice_time, '/', '-'), 10) &lt;= left(#{endDate}, 10)</if>
+            </otherwise>
+          </choose>
+        order by stk.review_date desc, stk.id desc
     </select>
 
     <insert id="insert" parameterType="com.spd.finance.domain.FinInvoice">

@@ -16,6 +16,9 @@ public interface FinInvoiceMapper {
 
     List<FinInvoice> selectList(FinInvoice query);
 
+    /** 发票流转：仅已复核入库（stk_io_bill.review_status=1） */
+    List<FinInvoice> selectReviewedInboundList(FinInvoice query);
+
     int insert(FinInvoice row);
 
     int update(FinInvoice row);
