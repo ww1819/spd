@@ -85,20 +85,24 @@ public class HcBarcodePublicController extends BaseController {
         startPage();
         List<HcBarcodeFlow> list = hcBarcodeTraceMapper.selectHcBarcodeFlowList(tenantId,
             query != null ? query.getBarcodeValue() : null,
-            query != null ? query.getHcBarcodeMasterId() : null);
+            query != null ? query.getHcBarcodeMasterId() : null,
+            query != null ? query.getMaterialCode() : null,
+            query != null ? query.getBillNo() : null);
         return getDataTable(list);
     }
 
     @PreAuthorize("@ss.hasPermi('hc:barcode:public:circulation:export')")
-    @Log(title = "条码流通", businessType = BusinessType.EXPORT)
+    @Log(title = "高值条码追溯", businessType = BusinessType.EXPORT)
     @PostMapping("/circulation/export")
     public void exportCirculation(HttpServletResponse response, HcBarcodeFlow query) {
         String tenantId = SecurityUtils.requiredScopedTenantIdForSql();
         clearPage();
         List<HcBarcodeFlow> list = hcBarcodeTraceMapper.selectHcBarcodeFlowList(tenantId,
             query != null ? query.getBarcodeValue() : null,
-            query != null ? query.getHcBarcodeMasterId() : null);
+            query != null ? query.getHcBarcodeMasterId() : null,
+            query != null ? query.getMaterialCode() : null,
+            query != null ? query.getBillNo() : null);
         ExcelUtil<HcBarcodeFlow> util = new ExcelUtil<HcBarcodeFlow>(HcBarcodeFlow.class);
-        util.exportExcel(response, list, "条码流通");
+        util.exportExcel(response, list, "高值条码追溯");
     }
 }

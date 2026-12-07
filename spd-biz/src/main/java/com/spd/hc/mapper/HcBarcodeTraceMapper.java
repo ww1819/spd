@@ -34,7 +34,9 @@ public interface HcBarcodeTraceMapper {
 
     List<HcBarcodeFlow> selectHcBarcodeFlowList(@Param("tenantId") String tenantId,
         @Param("barcodeValue") String barcodeValue,
-        @Param("hcBarcodeMasterId") String hcBarcodeMasterId);
+        @Param("hcBarcodeMasterId") String hcBarcodeMasterId,
+        @Param("materialCode") String materialCode,
+        @Param("billNo") String billNo);
 
     HcBarcodeMaster selectHcBarcodeMasterByTenantAndBarcode(@Param("tenantId") String tenantId,
         @Param("barcodeValue") String barcodeValue);

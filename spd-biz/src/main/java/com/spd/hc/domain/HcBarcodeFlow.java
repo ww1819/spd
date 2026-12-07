@@ -48,6 +48,17 @@ public class HcBarcodeFlow {
     private String materialModel;
     @Excel(name = "耗材编码")
     private String materialCode;
+    /** 主档冗余：批号（列表联查） */
+    private String batchNumber;
+    /** 主档冗余：有效期（列表联查） */
+    @JsonFormat(pattern = "yyyy-MM-dd")
+    private Date endTime;
+    /** 主档冗余：仓库名（列表联查） */
+    private String warehouseName;
+    /** 主档冗余：科室名（列表联查） */
+    private String departmentName;
+    /** 主档冗余：状态 ACTIVE/CONSUMED/CANCELLED（列表联查） */
+    private String masterStatus;
     private String operatorId;
     private String operatorName;
     private String remark;
@@ -105,6 +116,16 @@ public class HcBarcodeFlow {
     public void setMaterialModel(String materialModel) { this.materialModel = materialModel; }
     public String getMaterialCode() { return materialCode; }
     public void setMaterialCode(String materialCode) { this.materialCode = materialCode; }
+    public String getBatchNumber() { return batchNumber; }
+    public void setBatchNumber(String batchNumber) { this.batchNumber = batchNumber; }
+    public Date getEndTime() { return endTime; }
+    public void setEndTime(Date endTime) { this.endTime = endTime; }
+    public String getWarehouseName() { return warehouseName; }
+    public void setWarehouseName(String warehouseName) { this.warehouseName = warehouseName; }
+    public String getDepartmentName() { return departmentName; }
+    public void setDepartmentName(String departmentName) { this.departmentName = departmentName; }
+    public String getMasterStatus() { return masterStatus; }
+    public void setMasterStatus(String masterStatus) { this.masterStatus = masterStatus; }
     public String getOperatorId() { return operatorId; }
     public void setOperatorId(String operatorId) { this.operatorId = operatorId; }
     public String getOperatorName() { return operatorName; }

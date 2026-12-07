@@ -7621,7 +7621,7 @@ FROM DUAL WHERE @hc_barcode_own_c IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys
 ON DUPLICATE KEY UPDATE menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),perms=VALUES(perms),update_time=VALUES(update_time);
 /
 INSERT INTO sys_menu (menu_id,menu_name,parent_id,order_num,path,component,`query`,is_frame,is_cache,menu_type,visible,status,perms,icon,create_by,create_time,update_by,update_time,remark,is_platform,default_open_to_customer)
-SELECT 3711,'高低值条码流通查询',COALESCE(@warehouse_m,1),(SELECT IFNULL(MAX(order_num),0)+1 FROM sys_menu WHERE parent_id=COALESCE(@warehouse_m,1)),'hcBarcodeCirculation','warehouse/hcBarcodeCirculation/index',NULL,1,0,'C','0','0','hc:barcode:public:circulation:list','log','admin',NOW(),'1',NOW(),'条码事件流水；接口前缀建议 /hc/barcode/public/circulation','0','1'
+SELECT 3711,'高值条码追溯查询',COALESCE(@warehouse_m,1),(SELECT IFNULL(MAX(order_num),0)+1 FROM sys_menu WHERE parent_id=COALESCE(@warehouse_m,1)),'hcBarcodeCirculation','warehouse/hcBarcodeCirculation/index',NULL,1,0,'C','0','0','hc:barcode:public:circulation:list','log','admin',NOW(),'1',NOW(),'高值条码单品追溯；接口前缀 /hc/barcode/public/circulation','0','1'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type='C' AND perms='hc:barcode:public:circulation:list') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id=3711)
 ON DUPLICATE KEY UPDATE menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),path=VALUES(path),component=VALUES(component),perms=VALUES(perms),remark=VALUES(remark),update_time=VALUES(update_time);
 /

@@ -286,7 +286,13 @@
     </select>
 
     <select id="selectHcBarcodeFlowList" resultType="com.spd.hc.domain.HcBarcodeFlow">
-        select f.*, m.material_code as materialCode
+        select f.*,
+               m.material_code as materialCode,
+               m.batch_number as batchNumber,
+               m.end_time as endTime,
+               m.warehouse_name as warehouseName,
+               m.department_name as departmentName,
+               m.status as masterStatus
         from hc_barcode_flow f
         left join hc_barcode_master m on m.id = f.hc_barcode_master_id
             and m.tenant_id = f.tenant_id
@@ -298,6 +304,12 @@
         </if>
         <if test="barcodeValue != null and barcodeValue != ''">
             and f.barcode_value like concat('%', #{barcodeValue}, '%')
+        </if>
+        <if test="materialCode != null and materialCode != ''">
+            and m.material_code like concat('%', #{materialCode}, '%')
+        </if>
+        <if test="billNo != null and billNo != ''">
+            and f.bill_no like concat('%', #{billNo}, '%')
         </if>
         order by f.event_time desc, f.id desc
     </select>
