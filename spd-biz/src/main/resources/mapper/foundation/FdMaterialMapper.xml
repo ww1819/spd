@@ -523,6 +523,64 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <include refid="selectFdMaterialVo"/>
         where (m.udi_no = #{mainBarcode} or m.code = #{mainBarcode}) and (m.del_flag = 0 or m.del_flag is null) and m.tenant_id = #{scopedTenantId} limit 1
     </select>
+    <!-- 导入专用批量插入：只写模板字段，不做 18 类回填 -->
+    <insert id="batchInsertFdMaterialForImport">
+        <bind name="tenantCtxCustomerId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        insert into fd_material (
+            code, name, his_id, supplier_id, speci, model, price, default_warehouse_id,
+            referred_name, factory_id, storeroom_id, finance_category_id, unit_id,
+            register_name, register_no, medical_name, medical_no, period_date,
+            successful_no, successful_price, package_speci, producer, brand, is_way, udi_no,
+            sunshine_code, create_by, create_by_name, create_time, tenant_id,
+            is_gz, is_follow, is_billing, is_procure, is_monitor, is_temporary_purchase,
+            selection_reason
+        ) values
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.code},
+                #{item.name},
+                #{item.hisId},
+                #{item.supplierId},
+                #{item.speci},
+                #{item.model},
+                #{item.price},
+                #{item.defaultWarehouseId},
+                #{item.referredName},
+                #{item.factoryId},
+                #{item.storeroomId},
+                #{item.financeCategoryId},
+                #{item.unitId},
+                #{item.registerName},
+                #{item.registerNo},
+                #{item.medicalName},
+                #{item.medicalNo},
+                #{item.periodDate},
+                #{item.successfulNo},
+                #{item.successfulPrice},
+                #{item.packageSpeci},
+                #{item.producer},
+                #{item.brand},
+                #{item.isWay},
+                #{item.udiNo},
+                #{item.sunshineCode},
+                #{item.createBy},
+                #{item.createByName},
+                #{item.createTime},
+                <choose>
+                    <when test="item.tenantId != null and item.tenantId != ''">#{item.tenantId}</when>
+                    <otherwise>#{tenantCtxCustomerId}</otherwise>
+                </choose>,
+                #{item.isGz},
+                #{item.isFollow},
+                #{item.isBilling},
+                #{item.isProcure},
+                #{item.isMonitor},
+                #{item.isTemporaryPurchase},
+                #{item.selectionReason}
+            )
+        </foreach>
+    </insert>
+
     <insert id="insertFdMaterial" parameterType="FdMaterial" useGeneratedKeys="true" keyProperty="id">
         <bind name="tenantCtxCustomerId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         <bind name="insertTenantId" value="tenantId != null and tenantId != '' ? tenantId : (tenantCtxCustomerId != null ? tenantCtxCustomerId : @com.spd.common.utils.TenantContext@getTenantId())" />

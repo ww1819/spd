@@ -125,6 +125,10 @@ public class MaterialImportTaskStore
         public Set<String> allocatedCodes;
         public Map<String, Long> unitNameToIdCache;
         public CodeSeq codeSeq;
+        /** 库房分类 ID → 衡水编码前缀（GZ/DZ/SJ），避免逐行查库 */
+        public Map<Long, String> storeroomPrefixCache = new java.util.HashMap<>();
+        /** 产品名称 → 拼音简码缓存 */
+        public Map<String, String> referredNameCache = new java.util.HashMap<>();
     }
 
     public static class UpdateTask extends Task<MaterialImportUpdateDto>

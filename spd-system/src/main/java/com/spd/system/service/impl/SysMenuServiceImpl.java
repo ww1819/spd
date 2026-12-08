@@ -167,6 +167,8 @@ public class SysMenuServiceImpl implements ISysMenuService
         if (SecurityUtils.isAdmin(userId))
         {
             menus = menuMapper.selectMenuTreeAll();
+            // 仅放开数据中心下误标隐藏的报表目录，避免把设备维修/保养等故意隐藏的一级目录整批拉回侧栏
+            unhideSpecificMenus(menus, 1500L, 1501L);
         }
         else
         {
@@ -175,17 +177,41 @@ public class SysMenuServiceImpl implements ISysMenuService
             if (menus != null && !menus.isEmpty() && Boolean.TRUE.equals(forTenant))
             {
                 menus = appendMissingAncestorMenusForHcRouter(menus);
-                normalizeVisibleForTenantHcSidebar(menus);
+                normalizeVisibleForHcSidebar(menus);
             }
         }
         return getChildPerms(menus, 0);
     }
 
+    /** 仅将指定 menu_id 的可见性改为显示（不改库，仅本次路由树） */
+    private void unhideSpecificMenus(List<SysMenu> menus, Long... menuIds)
+    {
+        if (menus == null || menuIds == null || menuIds.length == 0)
+        {
+            return;
+        }
+        java.util.Set<Long> idSet = new java.util.HashSet<>();
+        for (Long id : menuIds)
+        {
+            if (id != null)
+            {
+                idSet.add(id);
+            }
+        }
+        for (SysMenu m : menus)
+        {
+            if (m != null && m.getMenuId() != null && idSet.contains(m.getMenuId()))
+            {
+                m.setVisible("0");
+            }
+        }
+    }
+
     /**
-     * 租户侧栏：路由 hidden 来自 menu.visible；若目录(M)被标为「隐藏」，其下子路由整枝不渲染（表现为有权限但无菜单）。
+     * 侧栏可见性校正：路由 hidden 来自 menu.visible；若目录(M)被标为「隐藏」，其下子路由整枝不渲染。
      * 耗材科室下页面(C) component 以 department/ 开头时同理。仅修正本次返回的内存对象。
      */
-    private void normalizeVisibleForTenantHcSidebar(List<SysMenu> menus)
+    private void normalizeVisibleForHcSidebar(List<SysMenu> menus)
     {
         if (menus == null)
         {

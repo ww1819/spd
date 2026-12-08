@@ -125,6 +125,11 @@ public interface FdMaterialMapper
     public int insertFdMaterial(FdMaterial fdMaterial);
 
     /**
+     * 耗材档案新增导入：多值批量插入（固定列，显著减少往返）
+     */
+    int batchInsertFdMaterialForImport(@Param("list") List<FdMaterial> list);
+
+    /**
      * 修改耗材产品
      *
      * @param fdMaterial 耗材产品

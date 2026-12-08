@@ -99,8 +99,18 @@ public class FdMaterialServiceImpl implements IFdMaterialService
     private static final int MATERIAL_STATUS_LOG_CHUNK = 200;
     /** 批量查已存在编码 / HIS ID 每批条数 */
     private static final int MATERIAL_IMPORT_EXIST_CHECK_CHUNK = 500;
-    /** 确认导入默认每块条数（非空行） */
-    private static final int MATERIAL_IMPORT_CHUNK_SIZE = 200;
+    /** 确认导入默认每块条数（非空行）；配合批量 INSERT 提速 */
+    private static final int MATERIAL_IMPORT_CHUNK_SIZE = 1000;
+    /** 单次批量 INSERT 上限（与分块同量级，减少往返） */
+    private static final int MATERIAL_IMPORT_BATCH_INSERT_SIZE = 1000;
+    /** 与 fd_material 列宽对齐（2026-12-08 扩容后） */
+    private static final int MATERIAL_LEN_NAME = 255;
+    private static final int MATERIAL_LEN_SPECI = 500;
+    private static final int MATERIAL_LEN_MODEL = 255;
+    private static final int MATERIAL_LEN_PACKAGE_SPECI = 255;
+    private static final int MATERIAL_LEN_REGISTER_NAME = 255;
+    private static final int MATERIAL_LEN_MEDICAL_NAME = 255;
+    private static final int MATERIAL_LEN_BRAND = 150;
 
     @Autowired
     private FdMaterialMapper fdMaterialMapper;
@@ -1690,6 +1700,18 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         return null;
     }
 
+    /** 按库房分类编码解析 ID（须本租户已维护；编码匹配忽略首尾空格） */
+    private Long resolveWarehouseCategoryIdByCode(String tenantId, String code)
+    {
+        String c = StringUtils.trim(code);
+        if (StringUtils.isEmpty(c) || StringUtils.isEmpty(tenantId))
+        {
+            return null;
+        }
+        FdWarehouseCategory hit = fdWarehouseCategoryMapper.selectFdWarehouseCategoryByCodeAndTenantId(c, tenantId);
+        return hit != null ? hit.getWarehouseCategoryId() : null;
+    }
+
     private Long resolveFinanceCategoryId(String value) {
         if (StringUtils.isEmpty(value)) {
             return null;
@@ -1846,8 +1868,10 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             }
         }
         // 不因前面有错提前返回：继续扫完全部行/列，问题行各自标未通过
-        // 一次预加载主数据 + 批量查已存在编码/HIS，避免每行多次查库（1万+ 行时从数分钟降到数秒级）
+        // 一次预加载主数据 + 批量查已存在编码/HIS；编码在本阶段生成并核验，确认导入不再查字典
         MaterialImportAddLookupCache cache = buildMaterialImportAddLookupCache(tenantId, hisFirstRow.keySet(), codeFirstRow.keySet());
+        MaterialImportTaskStore.CodeSeq codeSeq = buildImportCodeSeq(tenantId);
+        Set<String> allocatedCodes = new HashSet<>(codeFirstRow.keySet());
         for (Map.Entry<String, Integer> e : hisFirstRow.entrySet())
         {
             if (cache.existingHisIds.contains(e.getKey()))
@@ -1881,10 +1905,23 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             {
                 c.addRow(excelRow, COL_ADD_NAME, "产品名称不能为空");
             }
+            else
+            {
+                assertImportFieldMaxLen(c, excelRow, COL_ADD_NAME, row.getName(), MATERIAL_LEN_NAME, "产品名称");
+            }
             if (StringUtils.isEmpty(StringUtils.trim(row.getSpeci())))
             {
                 c.addRow(excelRow, COL_ADD_SPECI, "规格不能为空");
             }
+            else
+            {
+                assertImportFieldMaxLen(c, excelRow, COL_ADD_SPECI, row.getSpeci(), MATERIAL_LEN_SPECI, "规格");
+            }
+            assertImportFieldMaxLen(c, excelRow, "4型号", row.getModel(), MATERIAL_LEN_MODEL, "型号");
+            assertImportFieldMaxLen(c, excelRow, "7包装规格", row.getPackageSpeci(), MATERIAL_LEN_PACKAGE_SPECI, "包装规格");
+            assertImportFieldMaxLen(c, excelRow, "17注册证名称", row.getRegisterName(), MATERIAL_LEN_REGISTER_NAME, "注册证名称");
+            assertImportFieldMaxLen(c, excelRow, "20医保名称", row.getMedicalName(), MATERIAL_LEN_MEDICAL_NAME, "医保名称");
+            assertImportFieldMaxLen(c, excelRow, "15品牌", row.getBrand(), MATERIAL_LEN_BRAND, "品牌");
             if (row.getPrice() == null)
             {
                 c.addRow(excelRow, COL_ADD_PRICE, "单价不能为空");
@@ -1892,7 +1929,21 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             String unitNameTrim = StringUtils.trim(row.getUnitName());
             if (StringUtils.isNotEmpty(unitNameTrim))
             {
-                row.setResolvedUnitId(cache.unitByName.get(unitNameTrim));
+                Long uid = cache.unitByName.get(unitNameTrim);
+                if (uid == null)
+                {
+                    // 校验阶段建好单位，确认导入不再查/建单位
+                    try
+                    {
+                        uid = resolveOrCreateUnitForMaterialImport(tenantId, unitNameTrim, cache.unitByName);
+                    }
+                    catch (Exception ex)
+                    {
+                        c.addRow(excelRow, COL_ADD_UNIT, "单位「" + unitNameTrim + "」创建失败：" + ex.getMessage());
+                        uid = null;
+                    }
+                }
+                row.setResolvedUnitId(uid);
             }
             else if (row.getUnitId() != null)
             {
@@ -1965,6 +2016,16 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             {
                 c.addRow(excelRow, COL_ADD_FC, "财务分类编码不能为空");
                 row.setResolvedFinanceCategoryId(null);
+            }
+
+            if (HS_THIRD_CUSTOMER_ID.equals(tenantId) && row.getResolvedFinanceCategoryId() != null)
+            {
+                String fcName = cache.fcIdToName.get(row.getResolvedFinanceCategoryId());
+                if (StringUtils.isNotEmpty(fcName) && fcName.contains("高值耗材")
+                    && !"1".equals(String.valueOf(row.getIsGz())))
+                {
+                    c.addRow(excelRow, "27高值标识（低值填0高值填1）", "财务分类为高值耗材时，高值标识必须为1");
+                }
             }
 
             String supplierName = StringUtils.trim(row.getSupplierName());
@@ -2065,10 +2126,96 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             {
                 row.setResolvedDefaultWarehouseId(null);
             }
+
+            // 解析阶段生成/核验产品编码（确认导入只读 row.code，不再查库房分类）
+            String codeTrim = StringUtils.trim(row.getCode());
+            String prefix = row.getResolvedWarehouseCategoryId() == null
+                ? null : cache.wcIdToPrefix.get(row.getResolvedWarehouseCategoryId());
+            if (StringUtils.isEmpty(codeTrim))
+            {
+                if (row.getResolvedWarehouseCategoryId() != null)
+                {
+                    try
+                    {
+                        String gen = nextValidatedImportCode(tenantId, prefix, codeSeq, allocatedCodes, cache.existingCodes);
+                        row.setCode(gen);
+                    }
+                    catch (ServiceException ex)
+                    {
+                        c.addRow(excelRow, COL_ADD_CODE, ex.getMessage());
+                    }
+                }
+            }
+            else if (HS_THIRD_CUSTOMER_ID.equals(tenantId) && StringUtils.isNotEmpty(prefix)
+                && !codeTrim.toUpperCase().matches("^" + prefix + "\\d{5}$"))
+            {
+                c.addRow(excelRow, COL_ADD_CODE,
+                    "当前库房分类编码规则为：" + prefix + "+5位数字（如 " + prefix + "00001），当前值「" + codeTrim + "」");
+            }
         }
         boolean valid = c.getAllErrors().isEmpty();
         fillMaterialAddImportValidation(list, c, valid);
         return buildMaterialAddImportResult(list, c, valid);
+    }
+
+    /** 校验阶段按库房分类前缀生成编码，并避开库内 + 本批已占用 */
+    private String nextValidatedImportCode(String tenantId, String prefix, MaterialImportTaskStore.CodeSeq seq,
+        Set<String> allocated, Set<String> existingCodes)
+    {
+        if (seq == null)
+        {
+            throw new ServiceException("编码序号未初始化");
+        }
+        if (!HS_THIRD_CUSTOMER_ID.equals(tenantId))
+        {
+            prefix = null;
+        }
+        for (int i = 0; i < 500; i++)
+        {
+            String candidate;
+            if (HS_PREFIX_GZ.equals(prefix))
+            {
+                if (seq.gzNext > 99999)
+                {
+                    throw new ServiceException("编码已达上限，无法继续生成：GZ");
+                }
+                candidate = HS_PREFIX_GZ + String.format("%05d", seq.gzNext++);
+            }
+            else if (HS_PREFIX_DZ.equals(prefix))
+            {
+                if (seq.dzNext > 99999)
+                {
+                    throw new ServiceException("编码已达上限，无法继续生成：DZ");
+                }
+                candidate = HS_PREFIX_DZ + String.format("%05d", seq.dzNext++);
+            }
+            else if (HS_PREFIX_SJ.equals(prefix))
+            {
+                if (seq.sjNext > 99999)
+                {
+                    throw new ServiceException("编码已达上限，无法继续生成：SJ");
+                }
+                candidate = HS_PREFIX_SJ + String.format("%05d", seq.sjNext++);
+            }
+            else
+            {
+                if (seq.plainNext > 999999)
+                {
+                    throw new ServiceException("编码已达上限，无法继续生成");
+                }
+                candidate = String.format("%06d", seq.plainNext++);
+            }
+            if ((allocated == null || !allocated.contains(candidate))
+                && (existingCodes == null || !existingCodes.contains(candidate)))
+            {
+                if (allocated != null)
+                {
+                    allocated.add(candidate);
+                }
+                return candidate;
+            }
+        }
+        throw new ServiceException("自动生成产品编码失败，请稍后重试");
     }
 
     /** 新增导入校验：主数据/已存在编码本地缓存 */
@@ -2077,8 +2224,11 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         private final Map<String, Long> unitByName = new HashMap<>();
         private final Map<Long, FdUnit> unitById = new HashMap<>();
         private final Map<String, Long> wcByCode = new HashMap<>();
+        /** 库房分类 ID → 衡水编码前缀 GZ/DZ/SJ（解析阶段生成编码用） */
+        private final Map<Long, String> wcIdToPrefix = new HashMap<>();
         private final Map<String, Long> fcByCode = new HashMap<>();
         private final Map<String, Long> fcByHisId = new HashMap<>();
+        private final Map<Long, String> fcIdToName = new HashMap<>();
         private final Map<String, Long> supplierByName = new HashMap<>();
         private final Map<String, Long> supplierByHisId = new HashMap<>();
         private final Map<String, Long> factoryByName = new HashMap<>();
@@ -2118,10 +2268,15 @@ public class FdMaterialServiceImpl implements IFdMaterialService
                 {
                     continue;
                 }
+                Long wcId = wc.getWarehouseCategoryId();
                 String code = StringUtils.trim(wc.getWarehouseCategoryCode());
                 if (StringUtils.isNotEmpty(code) && !cache.wcByCode.containsKey(code))
                 {
-                    cache.wcByCode.put(code, wc.getWarehouseCategoryId());
+                    cache.wcByCode.put(code, wcId);
+                }
+                if (!cache.wcIdToPrefix.containsKey(wcId))
+                {
+                    cache.wcIdToPrefix.put(wcId, resolveHsCodePrefix(wc.getWarehouseCategoryName()));
                 }
             }
         }
@@ -2134,15 +2289,20 @@ public class FdMaterialServiceImpl implements IFdMaterialService
                 {
                     continue;
                 }
+                Long fcId = fc.getFinanceCategoryId();
                 String code = StringUtils.trim(fc.getFinanceCategoryCode());
                 if (StringUtils.isNotEmpty(code) && !cache.fcByCode.containsKey(code))
                 {
-                    cache.fcByCode.put(code, fc.getFinanceCategoryId());
+                    cache.fcByCode.put(code, fcId);
                 }
                 String his = normalizeHisIdStr(fc.getHisId());
                 if (StringUtils.isNotEmpty(his) && !cache.fcByHisId.containsKey(his))
                 {
-                    cache.fcByHisId.put(his, fc.getFinanceCategoryId());
+                    cache.fcByHisId.put(his, fcId);
+                }
+                if (StringUtils.isNotEmpty(fc.getFinanceCategoryName()))
+                {
+                    cache.fcIdToName.put(fcId, fc.getFinanceCategoryName());
                 }
             }
         }
@@ -2515,11 +2675,16 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         {
             throw new ServiceException("导入数据不能为空");
         }
-        // 确认导入不再整单二次全量校验（前端「校验解析」已通过）；分块落库提速并回报真实进度
         String tenantId = SecurityUtils.requiredScopedTenantIdForSql();
         if (StringUtils.isEmpty(tenantId))
         {
             throw new ServiceException("无法解析当前租户，请重新登录后重试");
+        }
+        // 确认导入会重新读 Excel：必须再跑校验以写回 resolved* 与自动生成编码；通过后落库不再查字典
+        Map<String, Object> v = validateMaterialImportAdd(list);
+        if (!Boolean.TRUE.equals(v.get("valid")))
+        {
+            throw new ServiceException("库房分类等主数据未解析成功或校验未通过，请确认编码已在系统维护后重新「校验解析」");
         }
         int dataRows = 0;
         for (MaterialImportAddDto row : list)
@@ -2528,9 +2693,17 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             {
                 continue;
             }
-            normalizeMaterialImportAddRow(row);
             if (!isMaterialImportAddRowBlank(row))
             {
+                if (StringUtils.isEmpty(StringUtils.trim(row.getCode()))
+                    || row.getResolvedWarehouseCategoryId() == null
+                    || row.getResolvedFactoryId() == null
+                    || row.getResolvedSupplierId() == null
+                    || row.getResolvedUnitId() == null
+                    || row.getResolvedFinanceCategoryId() == null)
+                {
+                    throw new ServiceException("校验通过但主数据/编码未写回，请重新「校验解析」后再确认导入");
+                }
                 dataRows++;
             }
         }
@@ -2538,10 +2711,8 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         {
             throw new ServiceException("没有可导入的有效明细行");
         }
-        Set<String> allocatedCodes = new HashSet<>();
-        Map<String, Long> unitCache = new LinkedHashMap<>();
-        MaterialImportTaskStore.CodeSeq codeSeq = buildImportCodeSeq(tenantId);
-        String taskId = materialImportTaskStore.putAdd(list, operName, tenantId, allocatedCodes, unitCache, codeSeq, dataRows);
+        String taskId = materialImportTaskStore.putAdd(list, operName, tenantId, new HashSet<>(),
+            new LinkedHashMap<>(), null, dataRows);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("taskId", taskId);
         out.put("total", dataRows);
@@ -2563,24 +2734,24 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         int chunk = limit > 0 ? limit : MATERIAL_IMPORT_CHUNK_SIZE;
         int i = Math.max(0, task.nextOffset);
         int processed = 0;
+        List<FdMaterial> batch = new ArrayList<>(Math.min(chunk, 256));
+        Date now = DateUtils.getNowDate();
+        String createByName = com.spd.common.utils.SecurityUtils.getUsernameSafe();
+        // 校验已通过：此处只映射字段 + 批量 INSERT，不再查库房分类/厂家/编码
         while (i < task.list.size() && processed < chunk)
         {
             MaterialImportAddDto row = task.list.get(i);
             i++;
-            if (row == null)
+            if (row == null || isMaterialImportAddRowBlank(row))
             {
                 continue;
             }
-            normalizeMaterialImportAddRow(row);
-            if (isMaterialImportAddRowBlank(row))
-            {
-                continue;
-            }
-            insertOneMaterialImportAddRow(row, task);
+            batch.add(buildMaterialForImportAddFast(row, task, now, createByName));
             processed++;
             task.imported++;
         }
         task.nextOffset = i;
+        flushMaterialImportAddBatch(batch);
         boolean finished = task.nextOffset >= task.list.size() || task.imported >= task.dataRows;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("taskId", taskId);
@@ -2597,13 +2768,93 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         return out;
     }
 
-    private void insertOneMaterialImportAddRow(MaterialImportAddDto row, MaterialImportTaskStore.AddTask task)
+    private void flushMaterialImportAddBatch(List<FdMaterial> batch)
     {
-        String tenantId = task.tenantId;
+        if (batch == null || batch.isEmpty())
+        {
+            return;
+        }
+        for (int from = 0; from < batch.size(); from += MATERIAL_IMPORT_BATCH_INSERT_SIZE)
+        {
+            int to = Math.min(from + MATERIAL_IMPORT_BATCH_INSERT_SIZE, batch.size());
+            try
+            {
+                fdMaterialMapper.batchInsertFdMaterialForImport(batch.subList(from, to));
+            }
+            catch (Exception ex)
+            {
+                String tip = extractMysqlDataTruncationTip(ex);
+                if (StringUtils.isNotEmpty(tip))
+                {
+                    throw new ServiceException(tip);
+                }
+                throw ex;
+            }
+        }
+    }
+
+    /** 把 MySQL Data truncation 转成可读提示（含列名与批内行号） */
+    private static String extractMysqlDataTruncationTip(Throwable ex)
+    {
+        Throwable t = ex;
+        while (t != null)
+        {
+            String msg = t.getMessage();
+            if (msg != null && msg.contains("Data truncation") && msg.contains("Data too long for column"))
+            {
+                // Data too long for column 'speci' at row 154
+                int colFrom = msg.indexOf("column '");
+                int colTo = colFrom >= 0 ? msg.indexOf("'", colFrom + 8) : -1;
+                String col = (colFrom >= 0 && colTo > colFrom) ? msg.substring(colFrom + 8, colTo) : "未知列";
+                String label = "speci".equals(col) ? "规格(speci)"
+                    : "model".equals(col) ? "型号(model)"
+                    : "name".equals(col) ? "产品名称(name)"
+                    : "package_speci".equals(col) ? "包装规格(package_speci)"
+                    : col;
+                int rowFrom = msg.indexOf("at row ");
+                String rowHint = rowFrom >= 0 ? msg.substring(rowFrom) : "";
+                return "字段超长无法写入：" + label + "（" + rowHint + "）。请缩短该字段后重新校验导入。";
+            }
+            t = t.getCause();
+        }
+        return null;
+    }
+
+    private static void assertImportFieldMaxLen(ImportRowErrorCollector c, int excelRow, String col,
+        String value, int maxLen, String label)
+    {
+        if (c == null || StringUtils.isEmpty(value) || maxLen <= 0)
+        {
+            return;
+        }
+        String v = value.trim();
+        if (v.length() <= maxLen)
+        {
+            return;
+        }
+        c.addRow(excelRow, col, label + "长度不能超过" + maxLen + "个字符（当前" + v.length() + "）");
+    }
+
+    /** 确认导入专用：仅用校验阶段写回的编码与 resolved*，不做字典查询 */
+    private FdMaterial buildMaterialForImportAddFast(MaterialImportAddDto row, MaterialImportTaskStore.AddTask task,
+        Date now, String createByName)
+    {
+        String code = StringUtils.trim(row.getCode());
+        if (StringUtils.isEmpty(code))
+        {
+            throw new ServiceException("导入数据缺少产品编码，请重新校验解析后再导入");
+        }
+        if (row.getResolvedWarehouseCategoryId() == null || row.getResolvedFactoryId() == null
+            || row.getResolvedSupplierId() == null || row.getResolvedUnitId() == null
+            || row.getResolvedFinanceCategoryId() == null)
+        {
+            throw new ServiceException("导入数据主数据未解析完整，请重新校验解析后再导入");
+        }
         FdMaterial m = new FdMaterial();
-        m.setTenantId(tenantId);
+        m.setTenantId(task.tenantId);
         String hisRow = normalizeHisIdStr(row.getHisId());
         m.setHisId(StringUtils.isEmpty(hisRow) ? null : hisRow);
+        m.setCode(code);
         m.setName(StringUtils.trim(row.getName()));
         m.setSpeci(trimToNull(row.getSpeci()));
         m.setModel(trimToNull(row.getModel()));
@@ -2632,60 +2883,36 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         m.setStoreroomId(row.getResolvedWarehouseCategoryId());
         m.setSupplierId(row.getResolvedSupplierId());
         m.setDefaultWarehouseId(row.getResolvedDefaultWarehouseId());
+        m.setUnitId(row.getResolvedUnitId());
         m.setSelectionReason("Excel新增导入");
-        m.setReferredName(PinyinUtils.getPinyinInitials(m.getName()));
-        String codeTrim = StringUtils.trim(row.getCode());
-        if (StringUtils.isNotEmpty(codeTrim))
-        {
-            if (task.allocatedCodes.contains(codeTrim))
-            {
-                throw new ServiceException("耗材编码本批重复：「" + codeTrim + "」");
-            }
-            m.setCode(codeTrim);
-        }
-        else
-        {
-            m.setCode(allocateUniqueCodeForImportAddFast(m, tenantId, task.allocatedCodes, task.codeSeq));
-        }
-        task.allocatedCodes.add(m.getCode());
-        String unitNameTrim = StringUtils.trim(row.getUnitName());
-        if (StringUtils.isNotEmpty(unitNameTrim))
-        {
-            Long uid = resolveOrCreateUnitForMaterialImport(tenantId, unitNameTrim, task.unitNameToIdCache);
-            m.setUnitId(uid);
-            row.setResolvedUnitId(uid);
-        }
-        else
-        {
-            m.setUnitId(row.getResolvedUnitId() != null ? row.getResolvedUnitId() : row.getUnitId());
-        }
-        m.setCreateBy(task.operName);
-        insertFdMaterialForImportAdd(m);
+        m.setReferredName(resolveReferredNameCached(m.getName(), task));
+        m.setCreateBy(StringUtils.isNotEmpty(task.operName) ? task.operName : SecurityUtils.getUserIdStr());
+        m.setCreateByName(createByName);
+        m.setCreateTime(now);
+        sanitizeUdiNo(m);
+        return m;
     }
 
-    /**
-     * 导入专用落库：跳过二次「编码是否存在」查库（本批 allocatedCodes + 校验阶段已拦住库内冲突）
-     */
-    private void insertFdMaterialForImportAdd(FdMaterial fdMaterial)
+    private String resolveReferredNameCached(String name, MaterialImportTaskStore.AddTask task)
     {
-        sanitizeUdiNo(fdMaterial);
-        if (StringUtils.isEmpty(fdMaterial.getTenantId()))
+        if (StringUtils.isEmpty(name))
         {
-            String tid = SecurityUtils.requiredScopedTenantIdForSql();
-            if (StringUtils.isNotEmpty(tid))
-            {
-                fdMaterial.setTenantId(tid);
-            }
+            return "";
         }
-        validateHsThirdHighValueRule(fdMaterial.getTenantId(), fdMaterial.getFinanceCategoryId(), fdMaterial.getIsGz());
-        applyFocus18FromMedicalNo(fdMaterial);
-        fdMaterial.setCreateTime(DateUtils.getNowDate());
-        if (StringUtils.isEmpty(fdMaterial.getCreateBy()) && StringUtils.isNotEmpty(SecurityUtils.getUserIdStr()))
+        Map<String, String> cache = task.referredNameCache;
+        if (cache == null)
         {
-            fdMaterial.setCreateBy(SecurityUtils.getUserIdStr());
-            fdMaterial.setCreateByName(com.spd.common.utils.SecurityUtils.getUsernameSafe());
+            cache = new HashMap<>();
+            task.referredNameCache = cache;
         }
-        fdMaterialMapper.insertFdMaterial(fdMaterial);
+        String hit = cache.get(name);
+        if (hit != null)
+        {
+            return hit;
+        }
+        String initials = PinyinUtils.getPinyinInitials(name);
+        cache.put(name, initials);
+        return initials;
     }
 
     private MaterialImportTaskStore.CodeSeq buildImportCodeSeq(String tenantId)
@@ -2698,63 +2925,17 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         seq.gzNext = (gz == null ? 0 : gz.intValue()) + 1;
         seq.dzNext = (dz == null ? 0 : dz.intValue()) + 1;
         seq.sjNext = (sj == null ? 0 : sj.intValue()) + 1;
-        seq.plainNext = 100000;
+        // 非前缀编码：只查一次最大 6 位号，后续内存递增（避免每行扫全表）
+        String plainSeed = generateMaterialCode();
+        try
+        {
+            seq.plainNext = Integer.parseInt(plainSeed);
+        }
+        catch (Exception ignore)
+        {
+            seq.plainNext = 100000;
+        }
         return seq;
-    }
-
-    private String allocateUniqueCodeForImportAddFast(FdMaterial seed, String tenantId, Set<String> allocatedCodes,
-        MaterialImportTaskStore.CodeSeq seq)
-    {
-        FdMaterial probe = new FdMaterial();
-        probe.setTenantId(tenantId);
-        probe.setStoreroomId(seed != null ? seed.getStoreroomId() : null);
-        probe.setCode(null);
-        applyHsThirdMaterialRulesOnInsert(probe);
-        String prefix = null;
-        String code = StringUtils.trim(probe.getCode());
-        if (StringUtils.isNotEmpty(code) && code.matches("^(GZ|DZ|SJ)\\d{5}$"))
-        {
-            prefix = code.substring(0, 2);
-        }
-        for (int i = 0; i < 200; i++)
-        {
-            String candidate;
-            if (HS_PREFIX_GZ.equals(prefix))
-            {
-                if (seq.gzNext > 99999)
-                {
-                    throw new ServiceException("编码已达上限，无法继续生成：GZ");
-                }
-                candidate = HS_PREFIX_GZ + String.format("%05d", seq.gzNext++);
-            }
-            else if (HS_PREFIX_DZ.equals(prefix))
-            {
-                if (seq.dzNext > 99999)
-                {
-                    throw new ServiceException("编码已达上限，无法继续生成：DZ");
-                }
-                candidate = HS_PREFIX_DZ + String.format("%05d", seq.dzNext++);
-            }
-            else if (HS_PREFIX_SJ.equals(prefix))
-            {
-                if (seq.sjNext > 99999)
-                {
-                    throw new ServiceException("编码已达上限，无法继续生成：SJ");
-                }
-                candidate = HS_PREFIX_SJ + String.format("%05d", seq.sjNext++);
-            }
-            else
-            {
-                candidate = StringUtils.isNotEmpty(code) ? code : generateMaterialCode();
-                code = null;
-            }
-            if ((allocatedCodes == null || !allocatedCodes.contains(candidate)))
-            {
-                return candidate;
-            }
-        }
-        // 回退旧逻辑
-        return allocateUniqueCodeForImportAdd(seed, tenantId, allocatedCodes);
     }
 
     @Override
@@ -2801,6 +2982,11 @@ public class FdMaterialServiceImpl implements IFdMaterialService
         {
             throw new ServiceException("无法解析当前租户，请重新登录后重试");
         }
+        Map<String, Object> v = validateMaterialImportUpdate(list);
+        if (!Boolean.TRUE.equals(v.get("valid")))
+        {
+            throw new ServiceException("主数据未解析成功或校验未通过，请重新「校验解析」后再确认导入");
+        }
         int dataRows = 0;
         for (MaterialImportUpdateDto row : list)
         {
@@ -2808,7 +2994,6 @@ public class FdMaterialServiceImpl implements IFdMaterialService
             {
                 continue;
             }
-            normalizeMaterialImportUpdateRow(row);
             if (!isMaterialImportUpdateRowBlank(row))
             {
                 dataRows++;

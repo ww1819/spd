@@ -6292,3 +6292,21 @@ CALL add_table_column('purchase_contract', 'pdf_file_path', 'varchar(500)', 'con
 /
 CALL add_table_column('purchase_contract', 'pdf_files', 'text', 'contract pdf files json', NULL);
 /
+
+-- ========== SCHEMA-GAP 2026-12-08: fd_material 文本列扩容（导入规格超长导致 Data truncation） ==========
+ALTER TABLE fd_material MODIFY COLUMN `speci` varchar(500) DEFAULT NULL COMMENT '规格';
+/
+ALTER TABLE fd_material MODIFY COLUMN `model` varchar(255) DEFAULT NULL COMMENT '型号';
+/
+ALTER TABLE fd_material MODIFY COLUMN `name` varchar(255) DEFAULT NULL COMMENT '耗材名称';
+/
+ALTER TABLE fd_material MODIFY COLUMN `package_speci` varchar(255) DEFAULT NULL COMMENT '包装规格';
+/
+ALTER TABLE fd_material MODIFY COLUMN `medical_name` varchar(255) DEFAULT NULL COMMENT '医保名称';
+/
+ALTER TABLE fd_material MODIFY COLUMN `register_name` varchar(255) DEFAULT NULL COMMENT '注册证名称';
+/
+ALTER TABLE fd_material MODIFY COLUMN `referred_name` varchar(255) DEFAULT NULL COMMENT '拼音简码';
+/
+ALTER TABLE fd_material MODIFY COLUMN `brand` varchar(150) DEFAULT NULL COMMENT '品牌';
+/

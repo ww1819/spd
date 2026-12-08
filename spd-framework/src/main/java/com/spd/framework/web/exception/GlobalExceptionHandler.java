@@ -22,6 +22,8 @@ import com.spd.common.exception.DemoModeException;
 import com.spd.common.exception.ServiceException;
 import com.spd.common.exception.DocRefQtyValidationException;
 import com.spd.common.exception.GzInventoryValidationException;
+import com.spd.common.exception.user.CaptchaException;
+import com.spd.common.exception.user.CaptchaExpireException;
 import com.spd.common.exception.user.UserPasswordNotMatchException;
 import com.spd.common.exception.user.UserPasswordRetryLimitExceedException;
 import com.spd.common.utils.StringUtils;
@@ -94,6 +96,17 @@ public class GlobalExceptionHandler
             ajax.put("retryCount", e.getRetryCount());
         }
         ajax.put("captchaRequired", e.isCaptchaRequired());
+        return ajax;
+    }
+
+    /**
+     * 验证码错误/过期：须让登录页展示验证码（密码错误达阈值后强制校验时尤为关键）
+     */
+    @ExceptionHandler({ CaptchaExpireException.class, CaptchaException.class })
+    public AjaxResult handleCaptchaException(RuntimeException e)
+    {
+        AjaxResult ajax = AjaxResult.error(e.getMessage());
+        ajax.put("captchaRequired", true);
         return ajax;
     }
 

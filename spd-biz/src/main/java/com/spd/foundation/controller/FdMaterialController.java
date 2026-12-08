@@ -1114,7 +1114,7 @@ public class FdMaterialController extends BaseController
     @PreAuthorize("@ss.hasPermi('foundation:material:import')")
     @PostMapping("/importAddChunk")
     public AjaxResult importAddChunk(@RequestParam("taskId") String taskId,
-        @RequestParam(value = "limit", defaultValue = "200") int limit)
+        @RequestParam(value = "limit", defaultValue = "1000") int limit)
     {
         ZqTcmMasterDataGuard.assertManualCreateAllowed();
         Map<String, Object> data = fdMaterialService.importMaterialImportAddChunk(taskId, limit);
@@ -1150,7 +1150,7 @@ public class FdMaterialController extends BaseController
     @PreAuthorize("@ss.hasPermi('foundation:material:import')")
     @PostMapping("/importUpdateChunk")
     public AjaxResult importUpdateChunk(@RequestParam("taskId") String taskId,
-        @RequestParam(value = "limit", defaultValue = "200") int limit)
+        @RequestParam(value = "limit", defaultValue = "500") int limit)
     {
         Map<String, Object> data = fdMaterialService.importMaterialImportUpdateChunk(taskId, limit);
         return AjaxResult.success(Boolean.TRUE.equals(data.get("finished")) ? "导入完成" : "分块导入中", data);
