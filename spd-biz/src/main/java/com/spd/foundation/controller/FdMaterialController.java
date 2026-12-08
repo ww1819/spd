@@ -1096,6 +1096,31 @@ public class FdMaterialController extends BaseController
         return AjaxResult.success(message, ExcelUtil.buildImportCommitSummaryMap(list != null ? list.size() : 0));
     }
 
+    /** 新增导入：建分块任务（解析一次，后续按块落库） */
+    @PreAuthorize("@ss.hasPermi('foundation:material:import')")
+    @PostMapping("/importAddPrepare")
+    public AjaxResult importAddPrepare(MultipartFile file) throws Exception
+    {
+        ZqTcmMasterDataGuard.assertManualCreateAllowed();
+        assertMaterialImportAddTemplate(file);
+        ExcelUtil<MaterialImportAddDto> util = new ExcelUtil<>(MaterialImportAddDto.class);
+        List<MaterialImportAddDto> list = util.importExcel(file.getInputStream(), MATERIAL_IMPORT_ADD_TITLE_NUM);
+        Map<String, Object> data = fdMaterialService.prepareMaterialImportAddTask(list, getUserIdStr());
+        return AjaxResult.success("已准备导入任务", data);
+    }
+
+    /** 新增导入：按块落库，返回真实进度 total/imported/remaining */
+    @Log(title = "耗材档案新增导入-分块", businessType = BusinessType.IMPORT)
+    @PreAuthorize("@ss.hasPermi('foundation:material:import')")
+    @PostMapping("/importAddChunk")
+    public AjaxResult importAddChunk(@RequestParam("taskId") String taskId,
+        @RequestParam(value = "limit", defaultValue = "200") int limit)
+    {
+        ZqTcmMasterDataGuard.assertManualCreateAllowed();
+        Map<String, Object> data = fdMaterialService.importMaterialImportAddChunk(taskId, limit);
+        return AjaxResult.success(Boolean.TRUE.equals(data.get("finished")) ? "导入完成" : "分块导入中", data);
+    }
+
     @Log(title = "耗材档案更新导入", businessType = BusinessType.IMPORT)
     @PreAuthorize("@ss.hasPermi('foundation:material:import')")
     @PostMapping("/importUpdateData")
@@ -1108,6 +1133,27 @@ public class FdMaterialController extends BaseController
         String operName = getUserIdStr();
         String message = fdMaterialService.importMaterialImportUpdate(list, operName, confirm);
         return AjaxResult.success(message, ExcelUtil.buildImportCommitSummaryMap(list != null ? list.size() : 0));
+    }
+
+    @PreAuthorize("@ss.hasPermi('foundation:material:import')")
+    @PostMapping("/importUpdatePrepare")
+    public AjaxResult importUpdatePrepare(MultipartFile file) throws Exception
+    {
+        assertMaterialImportUpdateTemplate(file);
+        ExcelUtil<MaterialImportUpdateDto> util = new ExcelUtil<>(MaterialImportUpdateDto.class);
+        List<MaterialImportUpdateDto> list = util.importExcel(file.getInputStream());
+        Map<String, Object> data = fdMaterialService.prepareMaterialImportUpdateTask(list, getUserIdStr());
+        return AjaxResult.success("已准备导入任务", data);
+    }
+
+    @Log(title = "耗材档案更新导入-分块", businessType = BusinessType.IMPORT)
+    @PreAuthorize("@ss.hasPermi('foundation:material:import')")
+    @PostMapping("/importUpdateChunk")
+    public AjaxResult importUpdateChunk(@RequestParam("taskId") String taskId,
+        @RequestParam(value = "limit", defaultValue = "200") int limit)
+    {
+        Map<String, Object> data = fdMaterialService.importMaterialImportUpdateChunk(taskId, limit);
+        return AjaxResult.success(Boolean.TRUE.equals(data.get("finished")) ? "导入完成" : "分块导入中", data);
     }
 
     /** 仅接受系统「下载模板」的 V2.1 表头，拒绝其它产品目录/自建表 */

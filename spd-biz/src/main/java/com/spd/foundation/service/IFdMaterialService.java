@@ -208,9 +208,29 @@ public interface IFdMaterialService
     String importMaterialImportAdd(List<MaterialImportAddDto> list, String operName, boolean confirm);
 
     /**
+     * 新增导入：解析后建分块任务（不再整单二次全量校验，依赖前端已校验通过）
+     */
+    java.util.Map<String, Object> prepareMaterialImportAddTask(List<MaterialImportAddDto> list, String operName);
+
+    /**
+     * 新增导入：按块落库并回报真实进度
+     */
+    java.util.Map<String, Object> importMaterialImportAddChunk(String taskId, int limit);
+
+    /**
      * 耗材档案更新导入落库（须先校验通过且 confirm=true）
      */
     String importMaterialImportUpdate(List<MaterialImportUpdateDto> list, String operName, boolean confirm);
+
+    /**
+     * 更新导入：解析后建分块任务
+     */
+    java.util.Map<String, Object> prepareMaterialImportUpdateTask(List<MaterialImportUpdateDto> list, String operName);
+
+    /**
+     * 更新导入：按块落库并回报真实进度
+     */
+    java.util.Map<String, Object> importMaterialImportUpdateChunk(String taskId, int limit);
 
 //    /**
 //     * 批量删除耗材产品
