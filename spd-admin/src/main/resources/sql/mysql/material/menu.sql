@@ -6423,7 +6423,25 @@ FROM DUAL WHERE @receipt_confirm_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM
 ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
 /
 
--- 23.5 基础资料：68 分类 / 装备字典 / 物资分类 / 仓库维护
+-- 23.5 基础资料：68 分类 / 物资分类 / 仓库维护（装备字典已按公共需求删除，禁止再写入）
+-- 防 SqlInitRunner 重跑把装备字典加回
+DELETE FROM sys_role_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+/
+DELETE FROM sys_user_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+/
+DELETE FROM sys_post_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+/
+DELETE FROM hc_customer_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+/
+DELETE FROM sys_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR component = 'foundation/equipmentDict/index'
+   OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%'
+   OR menu_name LIKE '%装备字典%';
+/
 INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
 SELECT 3431, '68分类维护', COALESCE(@foundation_root, 1), (SELECT IFNULL(MAX(order_num), 0) + 1 FROM sys_menu WHERE parent_id = COALESCE(@foundation_root, 1)), 'category68', 'foundation/category68/index', NULL, 1, 0, 'C', '0', '0', 'foundation:category68:list', 'tree', 'admin', NOW(), '1', NOW(), 'FdCategory68Controller', '0', '1'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'C' AND component = 'foundation/category68/index') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3431)
@@ -6449,39 +6467,6 @@ ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent
 INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
 SELECT 3435, '68分类删除', @cat68_menu, 4, '#', '', NULL, 1, 0, 'F', '0', '0', 'foundation:category68:remove', '#', 'admin', NOW(), '1', NOW(), '', '0', '1'
 FROM DUAL WHERE @cat68_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'F' AND parent_id = @cat68_menu AND perms = 'foundation:category68:remove') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3435))
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
-/
-
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
-SELECT 3436, '装备字典', COALESCE(@foundation_root, 1), (SELECT IFNULL(MAX(order_num), 0) + 1 FROM sys_menu WHERE parent_id = COALESCE(@foundation_root, 1)), 'equipmentDict', 'foundation/equipmentDict/index', NULL, 1, 0, 'C', '0', '0', 'foundation:equipmentDict:list', 'education', 'admin', NOW(), '1', NOW(), 'FdEquipmentDictController', '0', '1'
-FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'C' AND component = 'foundation/equipmentDict/index') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3436)
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), path = VALUES(path), component = VALUES(component), perms = VALUES(perms), update_time = VALUES(update_time);
-/
-SET @eq_dict_menu := (SELECT menu_id FROM sys_menu WHERE menu_type = 'C' AND component = 'foundation/equipmentDict/index' ORDER BY menu_id DESC LIMIT 1);
-/
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
-SELECT 3437, '装备字典新增', @eq_dict_menu, 1, '#', '', NULL, 1, 0, 'F', '0', '0', 'foundation:equipmentDict:add', '#', 'admin', NOW(), '1', NOW(), '', '0', '1'
-FROM DUAL WHERE @eq_dict_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'F' AND parent_id = @eq_dict_menu AND perms = 'foundation:equipmentDict:add') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3437))
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
-/
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
-SELECT 3438, '装备字典修改', @eq_dict_menu, 2, '#', '', NULL, 1, 0, 'F', '0', '0', 'foundation:equipmentDict:edit', '#', 'admin', NOW(), '1', NOW(), '', '0', '1'
-FROM DUAL WHERE @eq_dict_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'F' AND parent_id = @eq_dict_menu AND perms = 'foundation:equipmentDict:edit') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3438))
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
-/
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
-SELECT 3439, '装备字典导出', @eq_dict_menu, 3, '#', '', NULL, 1, 0, 'F', '0', '0', 'foundation:equipmentDict:export', '#', 'admin', NOW(), '1', NOW(), '', '0', '1'
-FROM DUAL WHERE @eq_dict_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'F' AND parent_id = @eq_dict_menu AND perms = 'foundation:equipmentDict:export') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3439))
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
-/
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
-SELECT 3440, '装备字典导入', @eq_dict_menu, 4, '#', '', NULL, 1, 0, 'F', '0', '0', 'foundation:equipmentDict:import', '#', 'admin', NOW(), '1', NOW(), '', '0', '1'
-FROM DUAL WHERE @eq_dict_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'F' AND parent_id = @eq_dict_menu AND perms = 'foundation:equipmentDict:import') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3440))
-ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
-/
-INSERT INTO sys_menu (menu_id, menu_name, parent_id, order_num, path, component, `query`, is_frame, is_cache, menu_type, visible, status, perms, icon, create_by, create_time, update_by, update_time, remark, is_platform, default_open_to_customer)
-SELECT 3441, '装备字典删除', @eq_dict_menu, 5, '#', '', NULL, 1, 0, 'F', '0', '0', 'foundation:equipmentDict:remove', '#', 'admin', NOW(), '1', NOW(), '', '0', '1'
-FROM DUAL WHERE @eq_dict_menu IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_type = 'F' AND parent_id = @eq_dict_menu AND perms = 'foundation:equipmentDict:remove') OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id = 3441))
 ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
 /
 

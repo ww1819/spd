@@ -551,7 +551,7 @@ public class SysMenuServiceImpl implements ISysMenuService
         {
             menus = new ArrayList<>();
         }
-        // 归拢错挂节点：订单审查→订单管理；装备字典按钮→装备字典；再纠偏数字名并补祖先
+        // 归拢错挂节点：订单审查→订单管理；过滤已删除装备字典/gzShipment；再纠偏数字名并补祖先
         menus = normalizeAssignMenuHierarchy(menus);
         sanitizeBrokenMenuNamesForAssign(menus);
         menus = appendAncestorMenusForHcAssignTree(menus);
@@ -562,7 +562,7 @@ public class SysMenuServiceImpl implements ISysMenuService
     /**
      * 授权树父子归拢（仅影响本次树展示/勾选结构，不写库）：
      * - 订单审查挂到「订单管理」
-     * - 装备字典 F 按钮挂到「装备字典」C 菜单，并确保该 C 菜单在树中
+     * - 过滤已废弃 gzShipment、已删除「装备字典」
      */
     private List<SysMenu> normalizeAssignMenuHierarchy(List<SysMenu> menus)
     {
@@ -584,21 +584,8 @@ public class SysMenuServiceImpl implements ISysMenuService
             orderMgmtId = loadAndPutMenu(byId, 3947L);
         }
 
-        Long eqDictId = findMenuIdByComponent(byId, "foundation/equipmentDict/index");
-        if (eqDictId == null)
-        {
-            eqDictId = findMenuIdInMap(byId, 3436L, "equipmentDict", "装备字典", UserConstants.TYPE_MENU);
-        }
-        if (eqDictId == null)
-        {
-            eqDictId = loadAndPutMenu(byId, 3436L);
-        }
-
-        Long foundationBizId = findMenuIdInMap(byId, 3953L, "foundationBiz", "基础资料", UserConstants.TYPE_DIR);
-        if (foundationBizId == null)
-        {
-            foundationBizId = loadAndPutMenu(byId, 3953L);
-        }
+        // 摘掉废弃菜单：gzShipment 脏数据、装备字典整枝
+        byId.entrySet().removeIf(e -> isRetiredGzShipmentJunk(e.getValue()) || isRetiredEquipmentDict(e.getValue()));
 
         for (SysMenu m : byId.values())
         {
@@ -607,8 +594,6 @@ public class SysMenuServiceImpl implements ISysMenuService
                 continue;
             }
             String component = StringUtils.trimToEmpty(m.getComponent());
-            String perms = StringUtils.trimToEmpty(m.getPerms());
-            String type = StringUtils.trimToEmpty(m.getMenuType());
 
             if (orderMgmtId != null
                 && (Long.valueOf(3196L).equals(m.getMenuId())
@@ -616,26 +601,6 @@ public class SysMenuServiceImpl implements ISysMenuService
                     || "caigou/publish/index".equals(component)))
             {
                 m.setParentId(orderMgmtId);
-            }
-
-            if (eqDictId != null
-                && UserConstants.TYPE_BUTTON.equals(type)
-                && perms.startsWith("foundation:equipmentDict:"))
-            {
-                m.setParentId(eqDictId);
-            }
-
-            if (eqDictId != null
-                && eqDictId.equals(m.getMenuId())
-                && foundationBizId != null)
-            {
-                // 装备字典页面挂回基础资料分栏，避免错挂在采购根下
-                Long pid = m.getParentId();
-                if (pid == null || pid <= 0L || !byId.containsKey(pid)
-                    || isPurchaseRoot(byId.get(pid)))
-                {
-                    m.setParentId(foundationBizId);
-                }
             }
         }
 
@@ -646,17 +611,47 @@ public class SysMenuServiceImpl implements ISysMenuService
         return out;
     }
 
-    private boolean isPurchaseRoot(SysMenu menu)
+    /** 历史脏数据：menu_1193/stockApply 等，对应已废弃 gzShipment 页面 */
+    private boolean isRetiredGzShipmentJunk(SysMenu menu)
+    {
+        if (menu == null || menu.getMenuId() == null)
+        {
+            return false;
+        }
+        long id = menu.getMenuId();
+        if (id == 1193L || id == 1199L || id == 1200L || id == 1201L || id == 1202L)
+        {
+            return true;
+        }
+        String component = StringUtils.trimToEmpty(menu.getComponent());
+        return component.startsWith("gzShipment/");
+    }
+
+    /** 公共已删除：装备字典页面及按钮，授权树不再展示 */
+    private boolean isRetiredEquipmentDict(SysMenu menu)
     {
         if (menu == null)
         {
             return false;
         }
-        String path = StringUtils.trimToEmpty(menu.getPath());
-        return "caigou".equals(path) || "purchase".equals(path)
-            || (UserConstants.TYPE_DIR.equals(StringUtils.trimToEmpty(menu.getMenuType()))
-                && "采购管理".equals(StringUtils.trimToEmpty(menu.getMenuName()))
-                && (menu.getParentId() == null || menu.getParentId() == 0L));
+        Long id = menu.getMenuId();
+        if (id != null && (id == 1347L || id == 3436L || id == 3437L || id == 3438L
+            || id == 3439L || id == 3440L || id == 3441L))
+        {
+            return true;
+        }
+        String component = StringUtils.trimToEmpty(menu.getComponent());
+        if ("foundation/equipmentDict/index".equals(component))
+        {
+            return true;
+        }
+        String perms = StringUtils.trimToEmpty(menu.getPerms());
+        if (perms.startsWith("foundation:equipmentDict:"))
+        {
+            return true;
+        }
+        String name = StringUtils.trimToEmpty(menu.getMenuName());
+        return name.contains("装备字典");
     }
 
     private Long findMenuIdInMap(Map<Long, SysMenu> byId, Long preferredId, String path, String name, String menuType)
@@ -681,22 +676,6 @@ public class SysMenuServiceImpl implements ISysMenuService
                 return m.getMenuId();
             }
             if (StringUtils.isNotEmpty(name) && name.equals(StringUtils.trimToEmpty(m.getMenuName())))
-            {
-                return m.getMenuId();
-            }
-        }
-        return null;
-    }
-
-    private Long findMenuIdByComponent(Map<Long, SysMenu> byId, String component)
-    {
-        if (StringUtils.isEmpty(component))
-        {
-            return null;
-        }
-        for (SysMenu m : byId.values())
-        {
-            if (m != null && component.equals(StringUtils.trimToEmpty(m.getComponent())))
             {
                 return m.getMenuId();
             }
@@ -774,12 +753,13 @@ public class SysMenuServiceImpl implements ISysMenuService
             return byId;
         }
         String remark = StringUtils.trimToEmpty(menu.getRemark());
-        if (!remark.isEmpty() && !remark.matches("^\\d+$"))
+        if (!remark.isEmpty() && !remark.matches("^\\d+$") && !isTechMenuToken(remark))
         {
             return remark;
         }
         String path = StringUtils.trimToEmpty(menu.getPath());
-        if (!path.isEmpty() && !"#".equals(path) && !path.matches("^\\d+$"))
+        // path 常被写成 menu_1193 / stockApply 等技术串，不能当中文名展示
+        if (!path.isEmpty() && !"#".equals(path) && !path.matches("^\\d+$") && !isTechMenuToken(path))
         {
             return path;
         }
@@ -790,6 +770,25 @@ public class SysMenuServiceImpl implements ISysMenuService
         return null;
     }
 
+    /** menu_1193、stockApply、camelCase/纯英文数字路径等技术标识，不宜直接当菜单名 */
+    private boolean isTechMenuToken(String token)
+    {
+        if (StringUtils.isEmpty(token))
+        {
+            return true;
+        }
+        String t = token.trim();
+        if (t.matches("(?i)^menu[_-]?\\d+$"))
+        {
+            return true;
+        }
+        if (t.matches("^[A-Za-z][A-Za-z0-9_/.-]*$") && !t.contains(" "))
+        {
+            return true;
+        }
+        return false;
+    }
+
     private static final Map<Long, String> FALLBACK_MENU_NAME_BY_ID = new HashMap<>();
     private static final Map<String, String> FALLBACK_MENU_NAME_BY_COMPONENT = new HashMap<>();
     private static final Map<String, String> FALLBACK_MENU_NAME_BY_PERMS = new HashMap<>();
@@ -797,21 +796,14 @@ public class SysMenuServiceImpl implements ISysMenuService
     static
     {
         FALLBACK_MENU_NAME_BY_ID.put(3431L, "68分类维护");
-        FALLBACK_MENU_NAME_BY_ID.put(3436L, "装备字典");
         FALLBACK_MENU_NAME_BY_ID.put(3442L, "物资分类");
         FALLBACK_MENU_NAME_BY_ID.put(3447L, "仓库维护");
         FALLBACK_MENU_NAME_BY_ID.put(3432L, "68分类新增");
         FALLBACK_MENU_NAME_BY_ID.put(3433L, "68分类修改");
         FALLBACK_MENU_NAME_BY_ID.put(3434L, "68分类导出");
         FALLBACK_MENU_NAME_BY_ID.put(3435L, "68分类删除");
-        FALLBACK_MENU_NAME_BY_ID.put(3437L, "装备字典新增");
-        FALLBACK_MENU_NAME_BY_ID.put(3438L, "装备字典修改");
-        FALLBACK_MENU_NAME_BY_ID.put(3439L, "装备字典导出");
-        FALLBACK_MENU_NAME_BY_ID.put(3440L, "装备字典导入");
-        FALLBACK_MENU_NAME_BY_ID.put(3441L, "装备字典删除");
 
         FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/category68/index", "68分类维护");
-        FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/equipmentDict/index", "装备字典");
         FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/materialCategory/index", "物资分类");
         FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/warehouse/index", "仓库维护");
 
@@ -820,12 +812,6 @@ public class SysMenuServiceImpl implements ISysMenuService
         FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:edit", "68分类修改");
         FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:export", "68分类导出");
         FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:remove", "68分类删除");
-        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:list", "装备字典");
-        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:add", "装备字典新增");
-        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:edit", "装备字典修改");
-        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:export", "装备字典导出");
-        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:import", "装备字典导入");
-        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:remove", "装备字典删除");
         FALLBACK_MENU_NAME_BY_PERMS.put("foundation:materialCategory:list", "物资分类");
         FALLBACK_MENU_NAME_BY_PERMS.put("foundation:warehouse:list", "仓库维护");
     }

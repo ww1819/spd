@@ -93,7 +93,22 @@ DELETE FROM aspt.sys_menu WHERE menu_id IN (
 );
 DELETE FROM aspt.sys_menu WHERE menu_id IN (1313,1346,1397,1404,1405,1329,1434,1411);
 
+-- 基础资料：装备字典（1347/3436 及按钮）
+DELETE FROM aspt.sys_role_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM aspt.sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+DELETE FROM aspt.sys_user_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM aspt.sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+DELETE FROM aspt.sys_post_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM aspt.sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+DELETE FROM aspt.hc_customer_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR menu_id IN (SELECT menu_id FROM (SELECT menu_id FROM aspt.sys_menu WHERE component = 'foundation/equipmentDict/index' OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%' OR menu_name LIKE '%装备字典%') x);
+DELETE FROM aspt.sys_menu WHERE menu_id IN (1347,3436,3437,3438,3439,3440,3441)
+   OR component = 'foundation/equipmentDict/index'
+   OR IFNULL(perms,'') LIKE 'foundation:equipmentDict:%'
+   OR menu_name LIKE '%装备字典%';
+
 -- ---------- 3) 核对 ----------
 -- SELECT menu_id, menu_name FROM aspt.sys_menu
--- WHERE menu_id IN (1330,1331,1342,1332,1333,1472,1313,1346,1397,1404,1405,1329,1434,1411);
+-- WHERE menu_id IN (1330,1331,1342,1332,1333,1472,1313,1346,1397,1404,1405,1329,1434,1411,1347,3436);
 -- SELECT menu_id, menu_name, parent_id FROM aspt.sys_menu WHERE menu_id=1295 OR parent_id=1295;
+-- SELECT menu_id, menu_name FROM aspt.sys_menu WHERE menu_name LIKE '%装备字典%' OR component = 'foundation/equipmentDict/index';
