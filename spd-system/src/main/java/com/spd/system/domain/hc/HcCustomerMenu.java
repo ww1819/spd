@@ -10,6 +10,8 @@ public class HcCustomerMenu {
   private String status;
   private String isEnabled;
   private String createBy;
+  /** 创建人姓名（表字段 create_by_name） */
+  private String createByName;
   private java.util.Date createTime;
 
   public String getTenantId() { return tenantId; }
@@ -22,6 +24,8 @@ public class HcCustomerMenu {
   public void setIsEnabled(String isEnabled) { this.isEnabled = isEnabled; }
   public String getCreateBy() { return createBy; }
   public void setCreateBy(String createBy) { this.createBy = createBy; }
+  public String getCreateByName() { return createByName; }
+  public void setCreateByName(String createByName) { this.createByName = createByName; }
   public java.util.Date getCreateTime() { return createTime; }
   public void setCreateTime(java.util.Date createTime) { this.createTime = createTime; }
 }

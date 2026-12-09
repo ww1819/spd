@@ -4455,7 +4455,7 @@ CREATE TABLE IF NOT EXISTS `fd_jc_report` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='集采报量（按周期+产品或周期+类型；模式切换不删）';
 /
 
--- 18类重点耗材维护（明细字典；初始化数据见 focus18_data.sql）
+-- 18类重点耗材维护（公共明细字典，与 68 分类一致全库共享；初始化数据见 focus18_data.sql）
 CREATE TABLE IF NOT EXISTS `fd_focus18` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '主键',
   `parent_id` bigint(20) DEFAULT 0 COMMENT '上级ID(0为根)',

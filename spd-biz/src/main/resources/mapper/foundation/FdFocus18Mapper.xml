@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  表 fd_focus18：18类重点耗材公共字典，全库一套，与 fd_category68 相同不按租户隔离。
+  tenant_id 列保留兼容历史数据，查询/写入不再按租户过滤。
+-->
 <mapper namespace="com.spd.foundation.mapper.FdFocus18Mapper">
 
     <resultMap type="com.spd.foundation.domain.FdFocus18" id="FdFocus18Result">
@@ -40,19 +44,17 @@
                f.feature_code, f.feature_param, f.remark, f.del_flag,
                f.create_by, f.create_time, f.update_by, f.update_time, f.tenant_id
         from fd_focus18 f
-        left join fd_focus18 p on p.id = f.parent_id and p.tenant_id = f.tenant_id and ifnull(p.del_flag, 0) = 0
+        left join fd_focus18 p on p.id = f.parent_id and ifnull(p.del_flag, 0) = 0
     </sql>
 
     <select id="selectFdFocus18ById" resultMap="FdFocus18Result">
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         <include refid="selectVo"/>
-        where f.id = #{id} and f.tenant_id = #{scopedTenantId} and ifnull(f.del_flag, 0) = 0
+        where f.id = #{id} and ifnull(f.del_flag, 0) = 0
     </select>
 
     <select id="selectFdFocus18List" parameterType="com.spd.foundation.domain.FdFocus18" resultMap="FdFocus18Result">
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         <include refid="selectVo"/>
-        where f.tenant_id = #{scopedTenantId} and ifnull(f.del_flag, 0) = 0
+        where ifnull(f.del_flag, 0) = 0
         <if test="parentId != null"> and ifnull(f.parent_id, 0) = #{parentId}</if>
         <choose>
             <when test="emptyCategory != null and emptyCategory == true">
@@ -77,28 +79,23 @@
     </select>
 
     <select id="selectFdFocus18Categories" resultType="java.lang.String">
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         select distinct f.category
         from fd_focus18 f
-        where f.tenant_id = #{scopedTenantId}
-          and ifnull(f.del_flag, 0) = 0
+        where ifnull(f.del_flag, 0) = 0
           and f.category is not null
           and f.category != ''
         order by f.category
     </select>
 
     <select id="selectFdFocus18ByClassCode" resultMap="FdFocus18Result">
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         <include refid="selectVo"/>
-        where f.tenant_id = #{scopedTenantId}
-          and ifnull(f.del_flag, 0) = 0
+        where ifnull(f.del_flag, 0) = 0
           and f.class_code = #{classCode}
         order by f.id asc
         limit 1
     </select>
 
     <insert id="insertFdFocus18" parameterType="com.spd.foundation.domain.FdFocus18" useGeneratedKeys="true" keyProperty="id">
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         insert into fd_focus18
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="parentId != null">parent_id,</if>
@@ -121,7 +118,6 @@
             <if test="updateBy != null">update_by,</if>
             <if test="updateByName != null">update_by_name,</if>
             <if test="updateTime != null">update_time,</if>
-            tenant_id,
         </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="parentId != null">#{parentId},</if>
@@ -144,12 +140,10 @@
             <if test="updateBy != null">#{updateBy},</if>
             <if test="updateByName != null">#{updateByName},</if>
             <if test="updateTime != null">#{updateTime},</if>
-            #{scopedTenantId},
         </trim>
     </insert>
 
     <update id="updateFdFocus18" parameterType="com.spd.foundation.domain.FdFocus18">
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         update fd_focus18
         <trim prefix="SET" suffixOverrides=",">
             <if test="parentId != null">parent_id = #{parentId},</if>
@@ -169,14 +163,13 @@
             <if test="updateByName != null">update_by_name = #{updateByName},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
         </trim>
-        where id = #{id} and tenant_id = #{scopedTenantId} and ifnull(del_flag, 0) = 0
+        where id = #{id} and ifnull(del_flag, 0) = 0
     </update>
 
     <update id="deleteFdFocus18ById">
         <bind name="_deleteByNameAuto" value="@com.spd.common.utils.SecurityUtils@getUsernameSafe()" />
-        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         update fd_focus18
         set del_flag = 1, delete_by = #{deleteBy}, delete_by_name = #{_deleteByNameAuto}, delete_time = now(), update_time = now()
-        where id = #{id} and tenant_id = #{scopedTenantId} and ifnull(del_flag, 0) = 0
+        where id = #{id} and ifnull(del_flag, 0) = 0
     </update>
 </mapper>

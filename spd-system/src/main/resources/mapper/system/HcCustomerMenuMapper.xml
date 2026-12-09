@@ -21,13 +21,10 @@
     select menu_id from hc_customer_menu where IFNULL(is_deleted,0)=0 AND tenant_id = #{tenantId} and status = '1'
   </select>
 
-  <update id="deleteByTenantId">
-        <bind name="_auditDeleteByNameAuto" value="@com.spd.common.utils.SecurityUtils@getUsernameSafe()" />
-        <bind name="auditDeleteBy" value="@com.spd.common.utils.SecurityUtils@getUserIdStr()" />
-        <bind name="auditDeleteByName" value="@com.spd.common.utils.SecurityUtils@getUsernameSafe()" />
-        update hc_customer_menu set is_deleted = 1, delete_by = #{auditDeleteBy}, delete_by_name = #{_auditDeleteByNameAuto}, delete_time = now()
-        where tenant_id = #{tenantId}
-    </update>
+  <!-- 覆盖保存前清空：必须物理删除。软删仍占 PRIMARY(tenant_id,menu_id)，再 insert 会 Duplicate entry -->
+  <delete id="deleteByTenantId">
+    delete from hc_customer_menu where tenant_id = #{tenantId}
+  </delete>
 
   <select id="countByTenantIdAndMenuId" resultType="int">
     select count(1) from hc_customer_menu
@@ -50,5 +47,14 @@
     <foreach item="item" collection="list" separator=",">
       (#{item.tenantId}, #{item.menuId}, ifnull(#{item.status},'0'), ifnull(#{item.isEnabled},'1'), #{item.createBy}, #{item.createByName}, now(), 0)
     </foreach>
+    on duplicate key update
+      status = values(status),
+      is_enabled = values(is_enabled),
+      is_deleted = 0,
+      delete_by = null,
+      delete_by_name = null,
+      delete_time = null,
+      create_by = ifnull(create_by, values(create_by)),
+      create_by_name = ifnull(create_by_name, values(create_by_name))
   </insert>
 </mapper>

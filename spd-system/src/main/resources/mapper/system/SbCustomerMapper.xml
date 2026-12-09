@@ -160,4 +160,37 @@
     <bind name="auditDeleteByName" value="@com.spd.common.utils.SecurityUtils@getUsernameSafe()" />
     update sb_customer set delete_by = #{deleteBy}, delete_by_name = #{_auditDeleteByNameAuto}, delete_time = sysdate() where customer_id = #{customerId}
   </update>
+
+  <!-- 有基础档案或业务单据则不可删；开户管理员/菜单/岗位不计入 -->
+  <select id="countTenantBusinessUsage" resultType="int">
+    SELECT COUNT(1) FROM (
+      (SELECT 1 FROM fd_material WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM fd_department WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM fd_warehouse WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM fd_supplier WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM fd_factory WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM stk_io_bill WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM stk_inventory WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM stk_dep_inventory WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM bas_apply WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM dep_purchase_apply WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM t_hc_ks_xh WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM gz_order WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM stk_io_stocktaking WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+      UNION ALL
+      (SELECT 1 FROM wh_warehouse_apply WHERE IFNULL(del_flag, 0) != 1 AND tenant_id = #{tenantId} LIMIT 1)
+    ) biz
+  </select>
 </mapper>

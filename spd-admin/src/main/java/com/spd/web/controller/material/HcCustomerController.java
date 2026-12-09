@@ -129,7 +129,13 @@ public class HcCustomerController extends BaseController {
       return error("新增客户'" + customer.getCustomerName() + "'失败，客户编码已存在");
     }
     customer.setCreateBy(SecurityUtils.getUserIdStr());
-    return toAjax(sbCustomerService.insertSbCustomer(customer));
+    java.util.Map<String, Object> data = sbCustomerService.insertSbCustomer(customer);
+    AjaxResult ajax = success(data);
+    Object msg = data != null ? data.get("message") : null;
+    if (msg != null) {
+      ajax.put("msg", String.valueOf(msg));
+    }
+    return ajax;
   }
 
   @PreAuthorize("@ss.hasPermi('hc:system:customer:list')")
@@ -216,6 +222,8 @@ public class HcCustomerController extends BaseController {
       oldMenuIds = new ArrayList<>();
     }
     menuIds = sysMenuService.expandMenuIdsWithDescendants(menuIds);
+    // 去重，避免同批 insert 出现重复 (tenant_id, menu_id)
+    menuIds = menuIds.stream().filter(id -> id != null && id > 0).distinct().collect(Collectors.toList());
     for (Long menuId : menuIds) {
       SysMenu menu = sysMenuService.selectMenuById(menuId);
       if (menu != null && "1".equals(menu.getIsPlatform())) {
@@ -236,6 +244,7 @@ public class HcCustomerController extends BaseController {
       sysPostMenuMapper.deleteByTenantIdAndMenuIds(customerId, purgeMenuIds);
     }
     String username = SecurityUtils.getUserIdStr();
+    String createByName = SecurityUtils.getUsernameSafe();
     hcCustomerMenuMapper.deleteByTenantId(customerId);
     if (!menuIds.isEmpty()) {
       List<HcCustomerMenu> list = new ArrayList<>();
@@ -246,6 +255,7 @@ public class HcCustomerController extends BaseController {
         e.setStatus("0");
         e.setIsEnabled("1");
         e.setCreateBy(username);
+        e.setCreateByName(createByName);
         list.add(e);
       }
       hcCustomerMenuMapper.batchInsert(list);
@@ -264,13 +274,23 @@ public class HcCustomerController extends BaseController {
   }
 
   /**
-   * 耗材功能重置：若 super 组（岗位）和 super_01 不存在则创建；重置耗材客户菜单权限、super 岗位菜单权限、super_01 菜单权限为系统设置下非平台管理功能。
+   * 耗材功能重置：若 super 组（岗位）和机构管理员不存在则创建；重置耗材客户菜单权限、super 岗位菜单权限、机构管理员菜单权限为系统设置下非平台管理功能。
    */
   @PreAuthorize("@ss.hasPermi('hc:system:customerMenuManage:edit')")
   @PutMapping("/resetMaterial/{customerId}")
   public AjaxResult resetMaterial(@PathVariable String customerId) {
     sbCustomerService.resetMaterialFunctions(customerId);
     return success();
+  }
+
+  /**
+   * 开户初始化：生成/补齐机构管理员 aspt_01（冲突则 aspt_02…）及默认菜单，返回账号与初始密码便于登录。
+   */
+  @PreAuthorize("@ss.hasPermi('hc:system:customer:query')")
+  @Log(title = "机构开户初始化", businessType = BusinessType.UPDATE)
+  @PostMapping("/initAdmin/{customerId}")
+  public AjaxResult initAdmin(@PathVariable String customerId) {
+    return success(sbCustomerService.initTenantAdminAccount(customerId));
   }
 
   /**

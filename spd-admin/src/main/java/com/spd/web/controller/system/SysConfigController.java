@@ -22,9 +22,12 @@ import com.spd.common.core.controller.BaseController;
 import com.spd.common.core.domain.AjaxResult;
 import com.spd.common.core.page.TableDataInfo;
 import com.spd.common.enums.BusinessType;
+import com.spd.common.utils.SecurityUtils;
 import com.spd.common.utils.StringUtils;
 import com.spd.common.utils.poi.ExcelUtil;
+import com.spd.system.domain.SbCustomer;
 import com.spd.system.domain.SysConfig;
+import com.spd.system.service.ISbCustomerService;
 import com.spd.system.service.ISysConfigService;
 
 /**
@@ -43,8 +46,14 @@ public class SysConfigController extends BaseController
             "sys.index.sidebarLogo"
     ));
 
+    private static final String HOSPITAL_NAME_KEY = "sys.hospital.name";
+    private static final String HOSPITAL_NAME_LABEL = "组织机构名称";
+
     @Autowired
     private ISysConfigService configService;
+
+    @Autowired
+    private ISbCustomerService sbCustomerService;
 
     /**
      * 获取参数配置列表（平台：需 system:config:list；租户：已登录即可，用于前端机构名称/医院名称等）
@@ -55,6 +64,7 @@ public class SysConfigController extends BaseController
     {
         startPage();
         List<SysConfig> list = configService.selectConfigList(config);
+        applyOrgNameToHospitalConfig(list);
         return getDataTable(list);
     }
 
@@ -79,12 +89,55 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 根据参数键名查询参数值
+     * 根据参数键名查询参数值。
+     * sys.hospital.name：优先取当前登录账号所属组织机构名称。
      */
     @GetMapping(value = "/configKey/{configKey}")
     public AjaxResult getConfigKey(@PathVariable String configKey)
     {
+        if (HOSPITAL_NAME_KEY.equals(configKey)) {
+            String orgName = resolveCurrentOrgName();
+            if (StringUtils.isNotEmpty(orgName)) {
+                return success(orgName);
+            }
+        }
         return success(configService.selectConfigByKey(configKey));
+    }
+
+    /** 列表中把「使用医院名称」展示为组织机构名称，键值取当前机构名 */
+    private void applyOrgNameToHospitalConfig(List<SysConfig> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        String orgName = resolveCurrentOrgName();
+        for (SysConfig row : list) {
+            if (row == null || !HOSPITAL_NAME_KEY.equals(row.getConfigKey())) {
+                continue;
+            }
+            row.setConfigName(HOSPITAL_NAME_LABEL);
+            if (StringUtils.isNotEmpty(orgName)) {
+                row.setConfigValue(orgName);
+            }
+            if (StringUtils.isEmpty(row.getRemark()) || row.getRemark().contains("医院名称")) {
+                row.setRemark("取当前登录账号所属组织机构名称");
+            }
+        }
+    }
+
+    private String resolveCurrentOrgName() {
+        try {
+            String customerId = StringUtils.trimToEmpty(SecurityUtils.getCustomerId());
+            if (StringUtils.isEmpty(customerId)) {
+                customerId = StringUtils.trimToEmpty(SecurityUtils.resolveEffectiveTenantId(null));
+            }
+            if (StringUtils.isEmpty(customerId)) {
+                return null;
+            }
+            SbCustomer customer = sbCustomerService.selectSbCustomerById(customerId);
+            return customer != null ? customer.getCustomerName() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

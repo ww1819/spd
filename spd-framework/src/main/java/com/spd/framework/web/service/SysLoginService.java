@@ -11,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import com.spd.common.constant.CacheConstants;
 import com.spd.common.constant.Constants;
+import com.spd.common.constant.TenantAdminUsernames;
 import com.spd.common.constant.UserConstants;
 import com.spd.common.core.domain.entity.SysUser;
 import com.spd.common.core.domain.model.LoginUser;
@@ -45,7 +46,6 @@ import com.spd.system.service.ISysUserService;
 public class SysLoginService
 {
     private static final String PLATFORM_ADMIN_USERNAME = "admin";
-    private static final String TENANT_SUPER_USERNAME = "super_01";
 
     @Autowired
     private TokenService tokenService;
@@ -86,16 +86,12 @@ public class SysLoginService
     {
         // 登录前置校验
         loginPreCheck(username, password, customerId);
-        // 非平台管理员用户：若未传入租户 customerId，则使用系统设置的默认租户id（防止走 NoCustomer 查询）
-        if (!PLATFORM_ADMIN_USERNAME.equalsIgnoreCase(StringUtils.trimToEmpty(username))
-            && StringUtils.isEmpty(customerId)) {
-            String def = StringUtils.trimToEmpty(configService.selectConfigByKey("hc.login.defaultCustomerId"));
-            if (StringUtils.isNotEmpty(def)) {
-                customerId = def;
-            }
+        // 非平台管理员：按账号反查所属组织机构（不再依赖登录页选机构 / 默认机构配置）
+        if (!PLATFORM_ADMIN_USERNAME.equalsIgnoreCase(StringUtils.trimToEmpty(username))) {
+            customerId = resolveCustomerIdByUsername(username);
         }
         // 平台管理员：无论是否传了 customerId，登录校验都按「平台管理员」账号本身处理，
-        // 后续由前端“模式选择”决定是否调用 /switchTenant 重签 super_01 token。
+        // 后续由前端“模式选择”决定是否调用 /switchTenant 重签机构管理员 token。
         String effectiveUsername = username;
         if (!PLATFORM_ADMIN_USERNAME.equalsIgnoreCase(StringUtils.trimToEmpty(username))
             && StringUtils.isNotEmpty(customerId)) {
@@ -195,7 +191,7 @@ public class SysLoginService
     }
 
     /**
-     * 已登录平台管理员切换租户：直接签发目标租户 super_01 token
+     * 已登录平台管理员切换租户：直接签发目标租户机构管理员（aspt_NN / 历史 super_01）token
      */
     public String switchTenantAsSuper(String customerId, String systemType) {
         LoginUser current = SecurityUtils.getLoginUser();
@@ -208,22 +204,52 @@ public class SysLoginService
             throw new ServiceException("租户不能为空");
         }
         validateCustomerForTenantSwitch(tenantId, systemType);
-        SysUser tenantSuperUser = userService.selectUserByUserNameAndCustomerId(TENANT_SUPER_USERNAME, tenantId);
+        SysUser tenantSuperUser = resolveTenantAdminUser(tenantId);
         if (tenantSuperUser == null) {
-            throw new ServiceException("所选租户未初始化 super_01 用户");
+            throw new ServiceException("所选租户未初始化机构管理员用户（aspt_01）");
         }
         if (UserStatus.DELETED.getCode().equals(tenantSuperUser.getDelFlag())) {
-            throw new ServiceException("所选租户 super_01 用户已删除");
+            throw new ServiceException("所选租户机构管理员用户已删除");
         }
         if (UserStatus.DISABLE.getCode().equals(tenantSuperUser.getStatus())) {
-            throw new ServiceException("所选租户 super_01 用户已停用");
+            throw new ServiceException("所选租户机构管理员用户已停用");
         }
         tenantSuperUser.setCustomerId(tenantId);
         LoginUser loginUser = createLoginUser(tenantSuperUser);
         loginUser.setLoginChannel("hc");
         recordLoginInfo(loginUser.getUserId());
-        AsyncManager.me().execute(AsyncFactory.recordLogininfor(TENANT_SUPER_USERNAME, Constants.LOGIN_SUCCESS, "平台管理员租户切换接口登录成功"));
+        AsyncManager.me().execute(AsyncFactory.recordLogininfor(tenantSuperUser.getUserName(), Constants.LOGIN_SUCCESS, "平台管理员租户切换接口登录成功"));
         return tokenService.createToken(loginUser);
+    }
+
+    /**
+     * 按登录账号定位组织机构：同名租户用户仅允许一条；多条则报错。
+     */
+    private String resolveCustomerIdByUsername(String username) {
+        java.util.List<SysUser> tenants = userService.selectTenantUsersByUserName(StringUtils.trimToEmpty(username));
+        if (tenants == null || tenants.isEmpty()) {
+            // 可能是平台账号或确实不存在，交由后续 NoCustomer / 认证流程处理
+            return null;
+        }
+        if (tenants.size() > 1) {
+            throw new ServiceException("账号「" + username + "」存在于多个组织机构，请联系管理员处理账号重复");
+        }
+        String resolved = StringUtils.trimToEmpty(tenants.get(0).getCustomerId());
+        if (StringUtils.isEmpty(resolved)) {
+            return null;
+        }
+        return resolved;
+    }
+
+    /** 优先 aspt_01…aspt_99，其次历史 super_01 */
+    private SysUser resolveTenantAdminUser(String tenantId) {
+        for (int i = 1; i <= TenantAdminUsernames.maxSeq(); i++) {
+            SysUser u = userService.selectUserByUserNameAndCustomerId(TenantAdminUsernames.formatAspt(i), tenantId);
+            if (u != null) {
+                return u;
+            }
+        }
+        return userService.selectUserByUserNameAndCustomerId(TenantAdminUsernames.LEGACY_SUPER, tenantId);
     }
 
     private void validateCustomerForTenantSwitch(String customerId, String systemType) {

@@ -10,6 +10,8 @@ public class HcUserPermissionMenu {
   private String tenantId;
   private Long menuId;
   private String createBy;
+  /** 创建人姓名（表字段 create_by_name） */
+  private String createByName;
 
   public String getId() { return id; }
   public void setId(String id) { this.id = id; }
@@ -21,4 +23,6 @@ public class HcUserPermissionMenu {
   public void setMenuId(Long menuId) { this.menuId = menuId; }
   public String getCreateBy() { return createBy; }
   public void setCreateBy(String createBy) { this.createBy = createBy; }
+  public String getCreateByName() { return createByName; }
+  public void setCreateByName(String createByName) { this.createByName = createByName; }
 }

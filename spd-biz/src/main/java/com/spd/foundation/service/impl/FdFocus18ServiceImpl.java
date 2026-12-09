@@ -20,12 +20,8 @@ public class FdFocus18ServiceImpl implements IFdFocus18Service
     @Override
     public FdFocus18 selectFdFocus18ById(Long id)
     {
-        FdFocus18 row = fdFocus18Mapper.selectFdFocus18ById(id);
-        if (row != null)
-        {
-            SecurityUtils.ensureTenantAccess(row.getTenantId());
-        }
-        return row;
+        // 公共字典：与 68 分类一致，不按租户校验
+        return fdFocus18Mapper.selectFdFocus18ById(id);
     }
 
     @Override

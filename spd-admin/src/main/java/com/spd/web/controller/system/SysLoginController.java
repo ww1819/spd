@@ -90,7 +90,7 @@ public class SysLoginController
     }
 
     /**
-     * 平台管理员切换为指定租户的机构管理员（super_01）并重签 token。
+     * 平台管理员切换为指定租户的机构管理员（aspt_01）并重签 token。
      */
     @PostMapping("/switchTenant")
     public AjaxResult switchTenant(@RequestBody LoginBody loginBody)

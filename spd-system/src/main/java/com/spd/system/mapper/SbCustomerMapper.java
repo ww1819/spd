@@ -40,4 +40,9 @@ public interface SbCustomerMapper {
    * 逻辑删除（置删除者、删除时间）
    */
   int deleteSbCustomerById(@Param("customerId") String customerId, @Param("deleteBy") String deleteBy);
+
+  /**
+   * 租户是否已有业务/基础档案数据（不含开户产生的管理员、菜单授权）。&gt;0 则不可删机构。
+   */
+  int countTenantBusinessUsage(@Param("tenantId") String tenantId);
 }

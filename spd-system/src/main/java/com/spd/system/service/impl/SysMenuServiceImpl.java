@@ -547,7 +547,287 @@ public class SysMenuServiceImpl implements ISysMenuService
     public List<TreeSelect> selectMenuTreeForHcCustomerAssign()
     {
         List<SysMenu> menus = menuMapper.selectMenuTreeForHcCustomerAssign();
+        if (menus == null)
+        {
+            menus = new ArrayList<>();
+        }
+        // 归拢错挂节点：订单审查→订单管理；装备字典按钮→装备字典；再纠偏数字名并补祖先
+        menus = normalizeAssignMenuHierarchy(menus);
+        sanitizeBrokenMenuNamesForAssign(menus);
+        menus = appendAncestorMenusForHcAssignTree(menus);
+        sanitizeBrokenMenuNamesForAssign(menus);
         return buildMenuTreeSelect(menus);
+    }
+
+    /**
+     * 授权树父子归拢（仅影响本次树展示/勾选结构，不写库）：
+     * - 订单审查挂到「订单管理」
+     * - 装备字典 F 按钮挂到「装备字典」C 菜单，并确保该 C 菜单在树中
+     */
+    private List<SysMenu> normalizeAssignMenuHierarchy(List<SysMenu> menus)
+    {
+        Map<Long, SysMenu> byId = new LinkedHashMap<>();
+        if (menus != null)
+        {
+            for (SysMenu m : menus)
+            {
+                if (m != null && m.getMenuId() != null)
+                {
+                    byId.put(m.getMenuId(), m);
+                }
+            }
+        }
+
+        Long orderMgmtId = findMenuIdInMap(byId, 3947L, "orderMgmt", "订单管理", UserConstants.TYPE_DIR);
+        if (orderMgmtId == null)
+        {
+            orderMgmtId = loadAndPutMenu(byId, 3947L);
+        }
+
+        Long eqDictId = findMenuIdByComponent(byId, "foundation/equipmentDict/index");
+        if (eqDictId == null)
+        {
+            eqDictId = findMenuIdInMap(byId, 3436L, "equipmentDict", "装备字典", UserConstants.TYPE_MENU);
+        }
+        if (eqDictId == null)
+        {
+            eqDictId = loadAndPutMenu(byId, 3436L);
+        }
+
+        Long foundationBizId = findMenuIdInMap(byId, 3953L, "foundationBiz", "基础资料", UserConstants.TYPE_DIR);
+        if (foundationBizId == null)
+        {
+            foundationBizId = loadAndPutMenu(byId, 3953L);
+        }
+
+        for (SysMenu m : byId.values())
+        {
+            if (m == null)
+            {
+                continue;
+            }
+            String component = StringUtils.trimToEmpty(m.getComponent());
+            String perms = StringUtils.trimToEmpty(m.getPerms());
+            String type = StringUtils.trimToEmpty(m.getMenuType());
+
+            if (orderMgmtId != null
+                && (Long.valueOf(3196L).equals(m.getMenuId())
+                    || "caigou/shenhe/index".equals(component)
+                    || "caigou/publish/index".equals(component)))
+            {
+                m.setParentId(orderMgmtId);
+            }
+
+            if (eqDictId != null
+                && UserConstants.TYPE_BUTTON.equals(type)
+                && perms.startsWith("foundation:equipmentDict:"))
+            {
+                m.setParentId(eqDictId);
+            }
+
+            if (eqDictId != null
+                && eqDictId.equals(m.getMenuId())
+                && foundationBizId != null)
+            {
+                // 装备字典页面挂回基础资料分栏，避免错挂在采购根下
+                Long pid = m.getParentId();
+                if (pid == null || pid <= 0L || !byId.containsKey(pid)
+                    || isPurchaseRoot(byId.get(pid)))
+                {
+                    m.setParentId(foundationBizId);
+                }
+            }
+        }
+
+        List<SysMenu> out = new ArrayList<>(byId.values());
+        out.sort(Comparator
+            .comparing((SysMenu x) -> x.getParentId() != null ? x.getParentId() : 0L)
+            .thenComparing(x -> x.getOrderNum() != null ? x.getOrderNum() : 0));
+        return out;
+    }
+
+    private boolean isPurchaseRoot(SysMenu menu)
+    {
+        if (menu == null)
+        {
+            return false;
+        }
+        String path = StringUtils.trimToEmpty(menu.getPath());
+        return "caigou".equals(path) || "purchase".equals(path)
+            || (UserConstants.TYPE_DIR.equals(StringUtils.trimToEmpty(menu.getMenuType()))
+                && "采购管理".equals(StringUtils.trimToEmpty(menu.getMenuName()))
+                && (menu.getParentId() == null || menu.getParentId() == 0L));
+    }
+
+    private Long findMenuIdInMap(Map<Long, SysMenu> byId, Long preferredId, String path, String name, String menuType)
+    {
+        if (preferredId != null && byId.containsKey(preferredId))
+        {
+            return preferredId;
+        }
+        for (SysMenu m : byId.values())
+        {
+            if (m == null || m.getMenuId() == null)
+            {
+                continue;
+            }
+            if (StringUtils.isNotEmpty(menuType)
+                && !menuType.equals(StringUtils.trimToEmpty(m.getMenuType())))
+            {
+                continue;
+            }
+            if (StringUtils.isNotEmpty(path) && path.equals(StringUtils.trimToEmpty(m.getPath())))
+            {
+                return m.getMenuId();
+            }
+            if (StringUtils.isNotEmpty(name) && name.equals(StringUtils.trimToEmpty(m.getMenuName())))
+            {
+                return m.getMenuId();
+            }
+        }
+        return null;
+    }
+
+    private Long findMenuIdByComponent(Map<Long, SysMenu> byId, String component)
+    {
+        if (StringUtils.isEmpty(component))
+        {
+            return null;
+        }
+        for (SysMenu m : byId.values())
+        {
+            if (m != null && component.equals(StringUtils.trimToEmpty(m.getComponent())))
+            {
+                return m.getMenuId();
+            }
+        }
+        return null;
+    }
+
+    private Long loadAndPutMenu(Map<Long, SysMenu> byId, Long menuId)
+    {
+        if (menuId == null || menuId <= 0L)
+        {
+            return null;
+        }
+        if (byId.containsKey(menuId))
+        {
+            return menuId;
+        }
+        SysMenu loaded = menuMapper.selectMenuById(menuId);
+        if (loaded == null || loaded.getMenuId() == null)
+        {
+            return null;
+        }
+        // 停用/平台菜单仍可作目录挂载点，避免按钮掉成根节点
+        byId.put(loaded.getMenuId(), loaded);
+        return loaded.getMenuId();
+    }
+
+    /**
+     * 授权树展示名纠偏：menu_name 为空或纯数字时，按 component/perms/remark/menuId 回填可读名称。
+     */
+    private void sanitizeBrokenMenuNamesForAssign(List<SysMenu> menus)
+    {
+        if (menus == null || menus.isEmpty())
+        {
+            return;
+        }
+        for (SysMenu menu : menus)
+        {
+            if (menu == null)
+            {
+                continue;
+            }
+            String name = StringUtils.trimToEmpty(menu.getMenuName());
+            if (!name.isEmpty() && !name.matches("^\\d+$"))
+            {
+                continue;
+            }
+            String fixed = resolveFallbackMenuName(menu);
+            if (StringUtils.isNotEmpty(fixed))
+            {
+                menu.setMenuName(fixed);
+            }
+        }
+    }
+
+    private String resolveFallbackMenuName(SysMenu menu)
+    {
+        if (menu == null)
+        {
+            return null;
+        }
+        String byComponent = FALLBACK_MENU_NAME_BY_COMPONENT.get(StringUtils.trimToEmpty(menu.getComponent()));
+        if (StringUtils.isNotEmpty(byComponent))
+        {
+            return byComponent;
+        }
+        String byPerms = FALLBACK_MENU_NAME_BY_PERMS.get(StringUtils.trimToEmpty(menu.getPerms()));
+        if (StringUtils.isNotEmpty(byPerms))
+        {
+            return byPerms;
+        }
+        String byId = FALLBACK_MENU_NAME_BY_ID.get(menu.getMenuId());
+        if (StringUtils.isNotEmpty(byId))
+        {
+            return byId;
+        }
+        String remark = StringUtils.trimToEmpty(menu.getRemark());
+        if (!remark.isEmpty() && !remark.matches("^\\d+$"))
+        {
+            return remark;
+        }
+        String path = StringUtils.trimToEmpty(menu.getPath());
+        if (!path.isEmpty() && !"#".equals(path) && !path.matches("^\\d+$"))
+        {
+            return path;
+        }
+        if (menu.getMenuId() != null)
+        {
+            return "未命名菜单(" + menu.getMenuId() + ")";
+        }
+        return null;
+    }
+
+    private static final Map<Long, String> FALLBACK_MENU_NAME_BY_ID = new HashMap<>();
+    private static final Map<String, String> FALLBACK_MENU_NAME_BY_COMPONENT = new HashMap<>();
+    private static final Map<String, String> FALLBACK_MENU_NAME_BY_PERMS = new HashMap<>();
+
+    static
+    {
+        FALLBACK_MENU_NAME_BY_ID.put(3431L, "68分类维护");
+        FALLBACK_MENU_NAME_BY_ID.put(3436L, "装备字典");
+        FALLBACK_MENU_NAME_BY_ID.put(3442L, "物资分类");
+        FALLBACK_MENU_NAME_BY_ID.put(3447L, "仓库维护");
+        FALLBACK_MENU_NAME_BY_ID.put(3432L, "68分类新增");
+        FALLBACK_MENU_NAME_BY_ID.put(3433L, "68分类修改");
+        FALLBACK_MENU_NAME_BY_ID.put(3434L, "68分类导出");
+        FALLBACK_MENU_NAME_BY_ID.put(3435L, "68分类删除");
+        FALLBACK_MENU_NAME_BY_ID.put(3437L, "装备字典新增");
+        FALLBACK_MENU_NAME_BY_ID.put(3438L, "装备字典修改");
+        FALLBACK_MENU_NAME_BY_ID.put(3439L, "装备字典导出");
+        FALLBACK_MENU_NAME_BY_ID.put(3440L, "装备字典导入");
+        FALLBACK_MENU_NAME_BY_ID.put(3441L, "装备字典删除");
+
+        FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/category68/index", "68分类维护");
+        FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/equipmentDict/index", "装备字典");
+        FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/materialCategory/index", "物资分类");
+        FALLBACK_MENU_NAME_BY_COMPONENT.put("foundation/warehouse/index", "仓库维护");
+
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:list", "68分类维护");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:add", "68分类新增");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:edit", "68分类修改");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:export", "68分类导出");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:category68:remove", "68分类删除");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:list", "装备字典");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:add", "装备字典新增");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:edit", "装备字典修改");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:export", "装备字典导出");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:import", "装备字典导入");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:equipmentDict:remove", "装备字典删除");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:materialCategory:list", "物资分类");
+        FALLBACK_MENU_NAME_BY_PERMS.put("foundation:warehouse:list", "仓库维护");
     }
 
     @Override
@@ -1295,6 +1575,7 @@ public class SysMenuServiceImpl implements ISysMenuService
             e.setStatus("0");
             e.setIsEnabled("1");
             e.setCreateBy(operator);
+            e.setCreateByName(SecurityUtils.getUsernameSafe());
             toInsert.add(e);
         }
         if (!toInsert.isEmpty())

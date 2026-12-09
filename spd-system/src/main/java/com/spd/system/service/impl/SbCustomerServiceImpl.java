@@ -2,7 +2,9 @@ package com.spd.system.service.impl;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -11,8 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.spd.common.constant.UserConstants;
 import com.spd.common.core.domain.entity.SysUser;
 import com.spd.common.exception.ServiceException;
+import com.spd.common.constant.TenantAdminUsernames;
 import com.spd.common.enums.TenantEnum;
 import com.spd.common.utils.MoneyScaleUtils;
+import com.spd.common.utils.PinyinUtils;
 import com.spd.common.utils.SecurityUtils;
 import com.spd.common.utils.StringUtils;
 import com.spd.common.utils.uuid.UUID7;
@@ -41,7 +45,6 @@ import com.spd.system.domain.SysUserPost;
 import com.spd.system.domain.SysPostMenu;
 import com.spd.system.domain.SysUserMenu;
 import com.spd.system.domain.hc.HcUserPermissionMenu;
-import com.spd.system.service.ISbCustomerCategory68Service;
 import com.spd.system.service.ISbCustomerService;
 import com.spd.system.service.ISysConfigService;
 import com.spd.system.service.ISysUserService;
@@ -86,14 +89,10 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
   private HcCustomerMenuMapper hcCustomerMenuMapper;
   @Autowired
   private SysUserMenuMapper sysUserMenuMapper;
-  @Autowired
-  private ISbCustomerCategory68Service sbCustomerCategory68Service;
 
   /** 新增客户时默认机构管理员岗位标识 */
   private static final String DEFAULT_GROUP_KEY = "super";
   private static final String DEFAULT_SUPER_GROUP_NAME = "机构管理员";
-  /** 新增客户时默认管理员账号 */
-  private static final String DEFAULT_ADMIN_USERNAME = "super_01";
 
   @Override
   public List<SbCustomer> selectSbCustomerList(SbCustomer customer) {
@@ -127,23 +126,37 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
 
   @Override
   @Transactional(rollbackFor = Exception.class)
-  public int insertSbCustomer(SbCustomer customer) {
+  public Map<String, Object> insertSbCustomer(SbCustomer customer) {
     String tenantKey = customer.getTenantKey();
     if (StringUtils.isNotEmpty(tenantKey)) {
       TenantEnum tenantEnum = TenantEnum.fromTenantKey(tenantKey);
       if (tenantEnum == null) {
         throw new IllegalArgumentException("租户类型不合法，请从代码内租户列表选择：" + tenantKey);
       }
-      if (StringUtils.isNotNull(sbCustomerMapper.selectSbCustomerByTenantKey(tenantKey))) {
-        throw new IllegalArgumentException("该租户类型已存在客户记录，每个租户类型只能创建一条客户：" + tenantKey);
-      }
-      customer.setCustomerId(tenantEnum.getCustomerId());
-      if (StringUtils.isEmpty(customer.getCustomerCode())) {
-        customer.setCustomerCode(tenantEnum.getCustomerCode());
+      if (tenantEnum.isExclusiveCustomerBinding()) {
+        if (StringUtils.isNotNull(sbCustomerMapper.selectSbCustomerByTenantKey(tenantKey))) {
+          throw new IllegalArgumentException("该租户类型已存在客户记录，每个租户类型只能创建一条客户：" + tenantKey);
+        }
+        customer.setCustomerId(tenantEnum.getCustomerId());
+        if (StringUtils.isEmpty(customer.getCustomerCode())) {
+          customer.setCustomerCode(tenantEnum.getCustomerCode());
+        }
+      } else {
+        // DEFAULT 等通用类型：机构编码/简码按机构名称拼音生成，允许多机构共用同一类型
+        if (StringUtils.isEmpty(customer.getCustomerName())) {
+          throw new IllegalArgumentException("机构名称不能为空");
+        }
+        if (StringUtils.isEmpty(customer.getCustomerId())) {
+          customer.setCustomerId(allocateCustomerIdFromName(customer.getCustomerName()));
+        }
+        customer.setCustomerCode(allocateCustomerCodeFromName(customer.getCustomerName(), customer.getCustomerCode()));
       }
     } else {
       if (StringUtils.isEmpty(customer.getCustomerId())) {
         customer.setCustomerId(UUID7.generateUUID7());
+      }
+      if (StringUtils.isEmpty(customer.getCustomerCode()) && StringUtils.isNotEmpty(customer.getCustomerName())) {
+        customer.setCustomerCode(allocateCustomerCodeFromName(customer.getCustomerName(), null));
       }
     }
     if (customer.getPriceDecimalPlaces() == null) {
@@ -158,79 +171,84 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
     customer.setCreateBy(SecurityUtils.getUserIdStr());
             customer.setCreateByName(com.spd.common.utils.SecurityUtils.getUsernameSafe());
     int rows = sbCustomerMapper.insertSbCustomer(customer);
+    Map<String, Object> result = new HashMap<>();
+    result.put("customerId", customer.getCustomerId());
+    result.put("customerName", customer.getCustomerName());
+    result.put("customerCode", customer.getCustomerCode());
     if (rows > 0) {
-      createDefaultTenantAdmin(customer.getCustomerId(),
+      String adminUserName = createDefaultTenantAdmin(customer.getCustomerId(),
           customer.getCustomerName() != null ? customer.getCustomerName() : "客户",
           customer.getCreateBy());
-      sbCustomerCategory68Service.initForCustomer(customer.getCustomerId());
+      String initPassword = resolveInitPassword();
+      result.put("adminUserName", adminUserName);
+      result.put("initPassword", initPassword);
+      result.put("message", "新增成功。管理员账号 " + adminUserName + "，初始密码：" + initPassword);
+      // 68分类为全库公共字典 fd_category68，新建机构不再拷贝到 sb_customer_category68
     }
-    return rows;
+    return result;
   }
 
   /**
-   * 新增客户后自动创建耗材侧机构管理员：super_01 账号、super 岗位及默认菜单权限。
+   * 新增客户后自动创建耗材侧机构管理员：aspt_01（冲突则 aspt_02…）、super 岗位及默认菜单权限。
+   * @return 创建的管理员用户名
    */
-  private void createDefaultTenantAdmin(String customerId, String customerName, String createBy) {
-    String initPassword = configService.selectConfigByKey("sys.user.initPassword");
-    if (StringUtils.isEmpty(initPassword)) {
-      initPassword = "admin123";
-    } else {
-      initPassword = initPassword.trim();
-    }
+  private String createDefaultTenantAdmin(String customerId, String customerName, String createBy) {
+    String initPassword = resolveInitPassword();
+    String userName = allocateTenantAdminUsername(customerId);
     SysUser user = new SysUser();
     user.setCustomerId(customerId);
-    user.setUserName(DEFAULT_ADMIN_USERNAME);
+    user.setUserName(userName);
     user.setNickName("机构管理员");
     user.setPassword(SecurityUtils.encryptPassword(initPassword));
     user.setStatus("0");
     user.setCreateBy(createBy);
     sysUserService.insertUser(user);
 
-    SysPost post = new SysPost();
-    post.setPostCode(DEFAULT_GROUP_KEY);
-    post.setPostName(DEFAULT_SUPER_GROUP_NAME);
-    post.setPostSort(0);
-    post.setStatus("0");
-    post.setTenantId(customerId);
-    post.setCreateBy(createBy);
-    sysPostMapper.insertPost(post);
+    SysPost post = resolveHcSuperPostForTenant(customerId);
+    if (post == null) {
+      post = new SysPost();
+      post.setPostCode(DEFAULT_GROUP_KEY);
+      post.setPostName(DEFAULT_SUPER_GROUP_NAME);
+      post.setPostSort(0);
+      post.setStatus("0");
+      post.setTenantId(customerId);
+      post.setCreateBy(createBy);
+      sysPostMapper.insertPost(post);
+    }
 
-    SysUserPost userPost = new SysUserPost();
-    userPost.setUserId(user.getUserId());
-    userPost.setPostId(post.getPostId());
-    userPost.setTenantId(customerId);
-    List<SysUserPost> userPostList = new ArrayList<>();
-    userPostList.add(userPost);
-    sysUserPostMapper.batchUserPost(userPostList);
+    List<Long> assignedPostIds = sysPostMapper.selectPostListByUserId(user.getUserId());
+    if (assignedPostIds == null || !assignedPostIds.contains(post.getPostId())) {
+      SysUserPost userPost = new SysUserPost();
+      userPost.setUserId(user.getUserId());
+      userPost.setPostId(post.getPostId());
+      userPost.setTenantId(customerId);
+      List<SysUserPost> userPostList = new ArrayList<>();
+      userPostList.add(userPost);
+      sysUserPostMapper.batchUserPost(userPostList);
+    }
 
+    grantDefaultMenusToAdmin(customerId, user.getUserId(), post.getPostId(), createBy);
+    return userName;
+  }
+
+  private String resolveInitPassword() {
+    String initPassword = configService.selectConfigByKey("sys.user.initPassword");
+    if (StringUtils.isEmpty(initPassword)) {
+      return "admin123";
+    }
+    return initPassword.trim();
+  }
+
+  /** 为机构管理员写入默认菜单（客户/岗位/用户三处；已有客户菜单时仅补岗位与用户） */
+  private void grantDefaultMenusToAdmin(String customerId, Long userId, Long postId, String createBy) {
     List<Long> materialMenuIds = resolveDefaultMaterialMenuIds();
-    if (materialMenuIds != null && !materialMenuIds.isEmpty()) {
-      List<SysPostMenu> postMenus = new ArrayList<>();
-      for (Long menuId : materialMenuIds) {
-        if (menuId != null && menuId > 0) {
-          SysPostMenu pm = new SysPostMenu();
-          pm.setPostId(post.getPostId());
-          pm.setMenuId(menuId);
-          pm.setTenantId(customerId);
-          postMenus.add(pm);
-        }
-      }
-      if (!postMenus.isEmpty()) {
-        sysPostMenuMapper.batchPostMenu(postMenus);
-      }
+    if (materialMenuIds == null || materialMenuIds.isEmpty() || userId == null || postId == null) {
+      return;
+    }
+    String createByName = SecurityUtils.getUsernameSafe();
 
-      List<HcUserPermissionMenu> hcUserMenus = new ArrayList<>();
-      for (Long menuId : materialMenuIds) {
-        HcUserPermissionMenu upm = new HcUserPermissionMenu();
-        upm.setId(UUID7.generateUUID7());
-        upm.setUserId(user.getUserId());
-        upm.setTenantId(customerId);
-        upm.setMenuId(menuId);
-        upm.setCreateBy(createBy);
-        hcUserMenus.add(upm);
-      }
-      hcUserPermissionMenuMapper.batchInsert(hcUserMenus);
-
+    List<Long> existingCustomerMenus = hcCustomerMenuMapper.selectMenuIdsByTenantId(customerId);
+    if (existingCustomerMenus == null || existingCustomerMenus.isEmpty()) {
       List<HcCustomerMenu> hcCustomerMenus = new ArrayList<>();
       for (Long menuId : materialMenuIds) {
         if (menuId != null && menuId > 0) {
@@ -240,14 +258,174 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
           cm.setStatus("0");
           cm.setIsEnabled("1");
           cm.setCreateBy(createBy);
+          cm.setCreateByName(createByName);
           hcCustomerMenus.add(cm);
         }
       }
       if (!hcCustomerMenus.isEmpty()) {
         hcCustomerMenuMapper.batchInsert(hcCustomerMenus);
       }
-      syncSysUserMenusForMaterial(user.getUserId(), materialMenuIds, customerId);
     }
+
+    sysPostMenuMapper.deletePostMenuByPostId(postId);
+    List<SysPostMenu> postMenus = new ArrayList<>();
+    for (Long menuId : materialMenuIds) {
+      if (menuId != null && menuId > 0) {
+        SysPostMenu pm = new SysPostMenu();
+        pm.setPostId(postId);
+        pm.setMenuId(menuId);
+        pm.setTenantId(customerId);
+        postMenus.add(pm);
+      }
+    }
+    if (!postMenus.isEmpty()) {
+      sysPostMenuMapper.batchPostMenu(postMenus);
+    }
+
+    hcUserPermissionMenuMapper.deleteByUserIdAndTenantId(userId, customerId);
+    List<HcUserPermissionMenu> hcUserMenus = new ArrayList<>();
+    for (Long menuId : materialMenuIds) {
+      if (menuId != null && menuId > 0) {
+        HcUserPermissionMenu upm = new HcUserPermissionMenu();
+        upm.setId(UUID7.generateUUID7());
+        upm.setUserId(userId);
+        upm.setTenantId(customerId);
+        upm.setMenuId(menuId);
+        upm.setCreateBy(createBy);
+        upm.setCreateByName(createByName);
+        hcUserMenus.add(upm);
+      }
+    }
+    if (!hcUserMenus.isEmpty()) {
+      hcUserPermissionMenuMapper.batchInsert(hcUserMenus);
+    }
+    syncSysUserMenusForMaterial(userId, materialMenuIds, customerId);
+  }
+
+  @Override
+  @Transactional(rollbackFor = Exception.class)
+  public Map<String, Object> initTenantAdminAccount(String customerId) {
+    if (StringUtils.isEmpty(customerId)) {
+      throw new IllegalArgumentException("客户ID不能为空");
+    }
+    SbCustomer customer = sbCustomerMapper.selectSbCustomerById(customerId);
+    if (customer == null) {
+      throw new IllegalArgumentException("客户不存在");
+    }
+    String createBy = SecurityUtils.getUserIdStr();
+    String customerName = customer.getCustomerName() != null ? customer.getCustomerName() : "客户";
+
+    Map<String, Object> result = new HashMap<>();
+    result.put("customerId", customerId);
+    result.put("customerName", customerName);
+
+    // 本机构已有管理员：只刷新岗位/菜单，绝不再新建 aspt_02
+    SysUser admin = findTenantAdminUser(customerId);
+    if (admin != null) {
+      SysPost post = resolveHcSuperPostForTenant(customerId);
+      ensureMaterialSuperAndUser(customerId, customerName, createBy, post, admin);
+      post = resolveHcSuperPostForTenant(customerId);
+      if (post != null) {
+        grantDefaultMenusToAdmin(customerId, admin.getUserId(), post.getPostId(), createBy);
+      }
+      result.put("userName", admin.getUserName());
+      result.put("created", Boolean.FALSE);
+      result.put("refreshed", Boolean.TRUE);
+      result.put("message", "本机构已初始化过，已刷新管理员「" + admin.getUserName() + "」的岗位与默认菜单（未新建账号）");
+      return result;
+    }
+
+    // 首次初始化：全局查占用，aspt_01 被占则 aspt_02…，再创建
+    String initPassword = resolveInitPassword();
+    String userName = createDefaultTenantAdmin(customerId, customerName, createBy);
+    result.put("userName", userName);
+    result.put("created", Boolean.TRUE);
+    result.put("refreshed", Boolean.FALSE);
+    result.put("initPassword", initPassword);
+    result.put("message", "首次初始化已创建管理员「" + userName + "」，初始密码：" + initPassword);
+    return result;
+  }
+
+  /** 按机构名称拼音首字母生成唯一机构编码：base-01，冲突则 -02、-03…（两位序号叠加防重） */
+  private String allocateCustomerIdFromName(String customerName) {
+    String base = normalizeOrgCodeBase(PinyinUtils.getPinyinInitials(customerName));
+    int seq = 1;
+    while (seq <= 99) {
+      String candidate = base + "-" + String.format("%02d", seq);
+      if (sbCustomerMapper.selectSbCustomerById(candidate) == null) {
+        return candidate;
+      }
+      seq++;
+    }
+    throw new IllegalArgumentException("机构编码 " + base + "-01~99 已用尽，请调整机构名称后重试");
+  }
+
+  /** 按机构名称生成唯一简码（customer_code）；优先用入参，冲突则后缀数字 */
+  private String allocateCustomerCodeFromName(String customerName, String preferred) {
+    String base = StringUtils.trimToEmpty(preferred);
+    if (StringUtils.isEmpty(base)) {
+      base = PinyinUtils.getPinyinInitials(customerName);
+    }
+    if (StringUtils.isEmpty(base)) {
+      base = "ORG";
+    }
+    String candidate = base;
+    int seq = 1;
+    while (UserConstants.NOT_UNIQUE == checkSbCustomerCodeUnique(buildCodeCheck(candidate))) {
+      seq++;
+      candidate = base + seq;
+    }
+    return candidate;
+  }
+
+  private static SbCustomer buildCodeCheck(String customerCode) {
+    SbCustomer c = new SbCustomer();
+    c.setCustomerCode(customerCode);
+    return c;
+  }
+
+  private static String normalizeOrgCodeBase(String initials) {
+    String s = StringUtils.trimToEmpty(initials).toLowerCase(java.util.Locale.ROOT);
+    if (StringUtils.isEmpty(s)) {
+      return "org";
+    }
+    StringBuilder sb = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      char ch = s.charAt(i);
+      if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+        sb.append(ch);
+      }
+    }
+    return sb.length() == 0 ? "org" : sb.toString();
+  }
+
+  /**
+   * 分配下一个机构管理员账号：aspt_01、aspt_02…（全局唯一，便于登录免选机构）；已占满则报错。
+   */
+  private String allocateTenantAdminUsername(String customerId) {
+    for (int i = 1; i <= TenantAdminUsernames.maxSeq(); i++) {
+      String candidate = TenantAdminUsernames.formatAspt(i);
+      if (!sysUserService.isUserNameTakenGlobally(candidate)) {
+        return candidate;
+      }
+    }
+    throw new IllegalArgumentException("机构管理员账号 aspt_01~aspt_" + TenantAdminUsernames.maxSeq() + " 已用尽");
+  }
+
+  /**
+   * 查找租户机构管理员：优先最低序号 aspt_NN，其次历史 super_01。
+   */
+  private SysUser findTenantAdminUser(String customerId) {
+    if (StringUtils.isEmpty(customerId)) {
+      return null;
+    }
+    for (int i = 1; i <= TenantAdminUsernames.maxSeq(); i++) {
+      SysUser u = sysUserService.selectUserByUserNameAndCustomerId(TenantAdminUsernames.formatAspt(i), customerId);
+      if (u != null) {
+        return u;
+      }
+    }
+    return sysUserService.selectUserByUserNameAndCustomerId(TenantAdminUsernames.LEGACY_SUPER, customerId);
   }
 
   /** 耗材默认菜单：优先 default_open_to_customer，未配置时回退到「系统设置」子树（兼容旧库） */
@@ -398,6 +576,23 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
 
   @Override
   public int deleteSbCustomerById(String customerId) {
+    if (StringUtils.isEmpty(customerId)) {
+      throw new ServiceException("客户ID不能为空");
+    }
+    SbCustomer customer = sbCustomerMapper.selectSbCustomerById(customerId);
+    if (customer == null) {
+      throw new ServiceException("客户不存在或已删除");
+    }
+    TenantEnum te = TenantEnum.fromTenantKey(customer.getTenantKey());
+    if (te == null) {
+      te = TenantEnum.fromCustomerId(customerId);
+    }
+    if (te != null && te.isExclusiveCustomerBinding()) {
+      throw new ServiceException("「" + customer.getCustomerName() + "」为固定院端机构，不允许删除");
+    }
+    if (sbCustomerMapper.countTenantBusinessUsage(customerId) > 0) {
+      throw new ServiceException("「" + customer.getCustomerName() + "」已存在业务或基础档案数据，不允许删除");
+    }
     return sbCustomerMapper.deleteSbCustomerById(customerId, SecurityUtils.getUserIdStr());
   }
 
@@ -552,8 +747,8 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
 
   /**
    * 耗材功能重置：仅下发「客户名下」默认开放的功能菜单（{@link #resolveDefaultMaterialMenuIds}），不含平台独占菜单；
-   * 若 super 岗位、super_01 或其关联、tenant_id 缺失，则自动补齐并回填租户字段，保证管理员组用户可见租户内全部仓库与科室（见 {@link com.spd.system.service.ITenantScopeService#isTenantSuper}）。
-   * 重置写入 hc_customer_menu 后，会删除该租户下所有工作组、所有用户中已不在客户菜单范围内的 sys_post_menu、hc_user_permission_menu、sys_user_menu 记录，再为 super_01 回填 sys_user_menu。
+   * 若 super 岗位、机构管理员（aspt_NN / 历史 super_01）或其关联、tenant_id 缺失，则自动补齐并回填租户字段，保证管理员组用户可见租户内全部仓库与科室（见 {@link com.spd.system.service.ITenantScopeService#isTenantSuper}）。
+   * 重置写入 hc_customer_menu 后，会删除该租户下所有工作组、所有用户中已不在客户菜单范围内的 sys_post_menu、hc_user_permission_menu、sys_user_menu 记录，再为机构管理员回填 sys_user_menu。
    */
   @Override
   @Transactional(rollbackFor = Exception.class)
@@ -568,19 +763,19 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
     String createBy = SecurityUtils.getUserIdStr();
 
     SysPost superPost = resolveHcSuperPostForTenant(customerId);
-    SysUser super01 = sysUserService.selectUserByUserNameAndCustomerId(DEFAULT_ADMIN_USERNAME, customerId);
+    SysUser tenantAdmin = findTenantAdminUser(customerId);
 
-    if (superPost == null && super01 == null) {
+    if (superPost == null && tenantAdmin == null) {
       createDefaultTenantAdmin(customerId, customer.getCustomerName() != null ? customer.getCustomerName() : "客户", createBy);
       return;
     }
-    ensureMaterialSuperAndUser(customerId, customer.getCustomerName(), createBy, superPost, super01);
+    ensureMaterialSuperAndUser(customerId, customer.getCustomerName(), createBy, superPost, tenantAdmin);
     superPost = resolveHcSuperPostForTenant(customerId);
-    super01 = sysUserService.selectUserByUserNameAndCustomerId(DEFAULT_ADMIN_USERNAME, customerId);
+    tenantAdmin = findTenantAdminUser(customerId);
     if (superPost != null) {
       patchHcSuperUserPostTenantIds(customerId, superPost.getPostId());
     }
-    if (superPost == null || super01 == null) {
+    if (superPost == null || tenantAdmin == null) {
       return;
     }
 
@@ -591,6 +786,7 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
 
     hcCustomerMenuMapper.deleteByTenantId(customerId);
     List<HcCustomerMenu> hcCustomerMenus = new ArrayList<>();
+    String createByName = SecurityUtils.getUsernameSafe();
     for (Long menuId : materialMenuIds) {
       if (menuId != null && menuId > 0) {
         HcCustomerMenu cm = new HcCustomerMenu();
@@ -599,6 +795,7 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
         cm.setStatus("0");
         cm.setIsEnabled("1");
         cm.setCreateBy(createBy);
+        cm.setCreateByName(createByName);
         hcCustomerMenus.add(cm);
       }
     }
@@ -621,16 +818,18 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
       sysPostMenuMapper.batchPostMenu(postMenus);
     }
 
-    hcUserPermissionMenuMapper.deleteByUserIdAndTenantId(super01.getUserId(), customerId);
+    hcUserPermissionMenuMapper.deleteByUserIdAndTenantId(tenantAdmin.getUserId(), customerId);
     List<HcUserPermissionMenu> hcUserMenus = new ArrayList<>();
+    String createByName = SecurityUtils.getUsernameSafe();
     for (Long menuId : materialMenuIds) {
       if (menuId != null && menuId > 0) {
         HcUserPermissionMenu upm = new HcUserPermissionMenu();
         upm.setId(UUID7.generateUUID7());
-        upm.setUserId(super01.getUserId());
+        upm.setUserId(tenantAdmin.getUserId());
         upm.setTenantId(customerId);
         upm.setMenuId(menuId);
         upm.setCreateBy(createBy);
+        upm.setCreateByName(createByName);
         hcUserMenus.add(upm);
       }
     }
@@ -643,10 +842,10 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
     hcUserPermissionMenuMapper.deleteHcUserPermissionMenusNotInHcCustomerMenus(customerId);
     sysUserMenuMapper.deleteUserMenusNotInHcCustomerMenus(customerId);
 
-    syncSysUserMenusForMaterial(super01.getUserId(), materialMenuIds, customerId);
+    syncSysUserMenusForMaterial(tenantAdmin.getUserId(), materialMenuIds, customerId);
   }
 
-  /** 耗材侧：若 super 岗位或 super_01 缺失则补齐（不创建菜单） */
+  /** 耗材侧：若 super 岗位或机构管理员账号缺失则补齐（不创建菜单） */
   private void ensureMaterialSuperAndUser(String customerId, String customerName, String createBy, SysPost existingPost, SysUser existingUser) {
     if (existingUser != null && existingPost != null) {
       // 回填岗位租户 ID（历史数据 tenant_id 为空会导致功能重置/管理员判定失败）
@@ -684,7 +883,7 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
 
       SysUser user = new SysUser();
       user.setCustomerId(customerId);
-      user.setUserName(DEFAULT_ADMIN_USERNAME);
+      user.setUserName(allocateTenantAdminUsername(customerId));
       user.setNickName("机构管理员");
       user.setPassword(SecurityUtils.encryptPassword(initPassword));
       user.setStatus("0");

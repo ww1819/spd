@@ -119,8 +119,13 @@ UPDATE sys_menu SET parent_id=@order_mgmt, order_num=1, menu_type='C', path='she
   perms=IFNULL(NULLIF(perms,''),'caigou:shenhe:list'), update_by='1', update_time=NOW()
 WHERE menu_id=1431;
 /
+-- 现网固定 menu_id=3196 的订单审查：挂到「订单管理」，避免单独飘在采购一级下
+UPDATE sys_menu SET parent_id=@order_mgmt, order_num=1, menu_type='C', path='shenhe',
+  component='caigou/shenhe/index', update_by='1', update_time=NOW()
+WHERE menu_id=3196 OR (menu_type='C' AND component='caigou/shenhe/index');
+/
 UPDATE sys_menu SET parent_id=@order_mgmt, order_num=2, update_by='1', update_time=NOW()
-WHERE menu_id=1432;
+WHERE menu_id=1432 OR (menu_type='C' AND component='caigou/publish/index');
 /
 UPDATE sys_menu SET parent_id=@purchase_report, order_num=1, menu_type='C', path='purchaseReport', component='caigou/report/index',
   update_by='1', update_time=NOW()

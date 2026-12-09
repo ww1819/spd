@@ -220,7 +220,7 @@ ON DUPLICATE KEY UPDATE
   default_open_to_customer = VALUES(default_open_to_customer);
 /
 
--- ---------- 2) 组织机构维护、客户菜单功能管理（系统管理下；is_platform=1 租户不展示）----------
+-- ---------- 2) 机构管理(4046) + 组织机构维护/客户菜单功能管理（挂 4046；is_platform=1）----------
 INSERT INTO sys_menu (
   menu_id, menu_name, parent_id, order_num, path, component, `query`,
   is_frame, is_cache, menu_type, visible, status, perms, icon,
@@ -228,7 +228,38 @@ INSERT INTO sys_menu (
   is_platform, default_open_to_customer
 )
 SELECT
-  2100, '组织机构维护', 1, 20, 'customer', 'material/system/customer/index', NULL,
+  4046, '机构管理', 1, 15, 'orgMgmt', NULL, NULL,
+  1, 0, 'M', '0', '0', '', 'tree',
+  'admin', NOW(), '1', NOW(), '组织机构维护/客户菜单功能管理',
+  '1', '0'
+FROM DUAL
+WHERE
+  NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_id=4046)
+  OR EXISTS (SELECT 1 FROM sys_menu WHERE menu_id=4046)
+ON DUPLICATE KEY UPDATE
+  menu_name = VALUES(menu_name),
+  parent_id = VALUES(parent_id),
+  order_num = VALUES(order_num),
+  path = VALUES(path),
+  component = VALUES(component),
+  menu_type = VALUES(menu_type),
+  visible = VALUES(visible),
+  status = VALUES(status),
+  icon = VALUES(icon),
+  is_platform = VALUES(is_platform),
+  default_open_to_customer = VALUES(default_open_to_customer),
+  update_by = VALUES(update_by),
+  update_time = VALUES(update_time);
+/
+
+INSERT INTO sys_menu (
+  menu_id, menu_name, parent_id, order_num, path, component, `query`,
+  is_frame, is_cache, menu_type, visible, status, perms, icon,
+  create_by, create_time, update_by, update_time, remark,
+  is_platform, default_open_to_customer
+)
+SELECT
+  2100, '组织机构维护', 4046, 1, 'customer', 'material/system/customer/index', NULL,
   1, 0, 'C', '0', '0', 'hc:system:customer:list', 'peoples',
   'admin', '2026-03-07 22:20:51', '1', '2026-03-20 11:00:13', '耗材系统客户（租户）/组织机构维护',
   '1', '0'
@@ -264,7 +295,7 @@ INSERT INTO sys_menu (
   is_platform, default_open_to_customer
 )
 SELECT
-  2101, '客户菜单功能管理', 1, 21, 'customerMenuManage', 'material/system/customerMenuManage/index', NULL,
+  2101, '客户菜单功能管理', 4046, 2, 'customerMenuManage', 'material/system/customerMenuManage/index', NULL,
   1, 0, 'C', '0', '0', 'hc:system:customerMenuManage:list', 'switch',
   'admin', '2026-03-07 22:20:51', '1', '2026-03-20 11:00:13', '客户名下已具备功能的启用停用，租户不可见',
   '1', '0'
@@ -3701,8 +3732,13 @@ INSERT INTO sys_menu (
   is_platform, default_open_to_customer
 )
 SELECT
-  3196, '订单审查', @caigou_parent,
-  (SELECT IFNULL(MAX(order_num), 0) + 1 FROM sys_menu WHERE parent_id = @caigou_parent),
+  3196, '订单审查',
+  COALESCE(
+    (SELECT menu_id FROM sys_menu WHERE menu_id = 3947 LIMIT 1),
+    (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'orderMgmt' ORDER BY menu_id LIMIT 1),
+    @caigou_parent
+  ),
+  1,
   'shenhe', 'caigou/shenhe/index', NULL,
   1, 0, 'C', '0', '0', 'caigou:dingdan:list', 'audit',
   'admin', NOW(), '1', NOW(), '采购订单审查页，对应 spd-ui/views/caigou/shenhe/index.vue',
@@ -3813,15 +3849,14 @@ WHERE @shenhe_menu_id IS NOT NULL
   );
 /
 
--- 历史曾用动态 menu_id 插入的「订单审查/审核/审批」行：统一名称、父级、路由 path（与 menu_id=3196 并存时仅修正旧行）
+-- 历史曾用动态 menu_id 插入的「订单审查」行：统一名称、父级（优先订单管理 3947）、路由 path
 UPDATE sys_menu sm
-JOIN (
-  SELECT menu_id AS root_id FROM sys_menu
-  WHERE menu_type = 'M' AND path = 'caigou'
-  ORDER BY menu_id LIMIT 1
-) r ON 1 = 1
 SET sm.menu_name = '订单审查',
-    sm.parent_id = r.root_id,
+    sm.parent_id = COALESCE(
+      (SELECT menu_id FROM sys_menu WHERE menu_id = 3947 LIMIT 1),
+      (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'orderMgmt' ORDER BY menu_id LIMIT 1),
+      (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'caigou' ORDER BY menu_id LIMIT 1)
+    ),
     sm.path = 'shenhe',
     sm.component = 'caigou/shenhe/index',
     sm.perms = 'caigou:dingdan:list',

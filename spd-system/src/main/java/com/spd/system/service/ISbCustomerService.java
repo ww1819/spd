@@ -25,7 +25,10 @@ public interface ISbCustomerService {
 
   boolean checkSbCustomerCodeUnique(SbCustomer customer);
 
-  int insertSbCustomer(SbCustomer customer);
+  /**
+   * 新增机构并自动创建管理员。返回 customerId、adminUserName、initPassword 等，供前端提示登录信息。
+   */
+  java.util.Map<String, Object> insertSbCustomer(SbCustomer customer);
 
   int updateSbCustomer(SbCustomer customer);
 
@@ -56,9 +59,15 @@ public interface ISbCustomerService {
   void autoDisableByPlannedTime(String customerId);
 
   /**
-   * 耗材功能重置：若 super 组（岗位）和 super_01 不存在则创建；重置耗材客户菜单权限、super 岗位菜单权限、super_01 菜单权限为系统设置下非平台管理功能。
+   * 耗材功能重置：若 super 组（岗位）和机构管理员（aspt_NN）不存在则创建；重置耗材客户菜单权限、super 岗位菜单权限、机构管理员菜单权限为系统设置下非平台管理功能。
    */
   void resetMaterialFunctions(String customerId);
+
+  /**
+   * 开户初始化：为机构补齐管理员账号（aspt_01，已占用则 aspt_02…）、super 岗位与默认菜单。
+   * 返回 userName、created、initPassword（仅新建时有值）。
+   */
+  java.util.Map<String, Object> initTenantAdminAccount(String customerId);
 
   /**
    * 提交金额小数位变更申请（待审；同一客户仅允许一条待审）。

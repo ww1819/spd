@@ -1,11 +1,11 @@
 -- =============================================================================
--- 18类重点耗材明细数据（可重复执行）
--- 租户：hengsui-third-001（衡水市第三人民医院）
+-- 18类重点耗材明细数据（可重复执行）——公共字典，全机构共享（与 68 分类一致）
 -- 行数：4404
 -- 说明：
 --   1) 确保表 fd_focus18 存在（见 create / table 脚本）
---   2) 先删除该租户下 create_by=import 的旧明细，再全量插入
+--   2) 先删除 create_by=import 的旧明细，再全量插入（业务查询不再按 tenant_id 过滤）
 --   3) 由 SqlInitRunner 在系统启动时自动执行（material/focus18_data.sql）
+--   4) 历史行可执行 make_focus18_public.sql 将 tenant_id 置空
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS fd_focus18 (
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS fd_focus18 (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='18类重点耗材维护';
 /
 
-DELETE FROM fd_focus18 WHERE tenant_id = 'hengsui-third-001' AND create_by = 'import';
+DELETE FROM fd_focus18 WHERE create_by = 'import';
 /
 
 INSERT INTO fd_focus18 (parent_id, category, class_code, level1, level2, level3, generic_code, medical_generic_name, material_code, material, feature_code, feature_param, del_flag, create_by, create_time, tenant_id) VALUES

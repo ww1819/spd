@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.spd.common.constant.TenantAdminUsernames;
 import com.spd.common.core.domain.entity.SysUser;
 import com.spd.common.utils.StringUtils;
 import com.spd.system.domain.SysPost;
@@ -22,12 +23,11 @@ import com.spd.system.mapper.SysUserWarehouseMapper;
 import com.spd.system.service.ITenantFoundationAutoGrantService;
 
 /**
- * 新科室/仓库自动挂到 super_01 与 super 岗位，避免关联缺失。
+ * 新科室/仓库自动挂到机构管理员（aspt_NN / 历史 super_01）与 super 岗位，避免关联缺失。
  */
 @Service
 public class TenantFoundationAutoGrantServiceImpl implements ITenantFoundationAutoGrantService {
 
-  private static final String DEFAULT_TENANT_ADMIN = "super_01";
   private static final String POST_CODE_SUPER = "super";
 
   @Autowired
@@ -48,12 +48,12 @@ public class TenantFoundationAutoGrantServiceImpl implements ITenantFoundationAu
     if (StringUtils.isEmpty(tenantId) || departmentId == null) {
       return;
     }
-    SysUser super01 = sysUserMapper.selectUserByUserNameAndCustomerId(DEFAULT_TENANT_ADMIN, tenantId);
-    if (super01 != null && super01.getUserId() != null) {
-      List<Long> existing = sysUserDepartmentMapper.selectDepartmentIdsByUserId(super01.getUserId());
+    SysUser tenantAdmin = findTenantAdminUser(tenantId);
+    if (tenantAdmin != null && tenantAdmin.getUserId() != null) {
+      List<Long> existing = sysUserDepartmentMapper.selectDepartmentIdsByUserId(tenantAdmin.getUserId());
       if (existing == null || !existing.contains(departmentId)) {
         SysUserDepartment ud = new SysUserDepartment();
-        ud.setUserId(super01.getUserId());
+        ud.setUserId(tenantAdmin.getUserId());
         ud.setDepartmentId(departmentId);
         ud.setStatus(0);
         ud.setTenantId(tenantId);
@@ -78,12 +78,12 @@ public class TenantFoundationAutoGrantServiceImpl implements ITenantFoundationAu
     if (StringUtils.isEmpty(tenantId) || warehouseId == null) {
       return;
     }
-    SysUser super01 = sysUserMapper.selectUserByUserNameAndCustomerId(DEFAULT_TENANT_ADMIN, tenantId);
-    if (super01 != null && super01.getUserId() != null) {
-      List<Long> existing = sysUserWarehouseMapper.selectWarehouseIdsByUserId(super01.getUserId());
+    SysUser tenantAdmin = findTenantAdminUser(tenantId);
+    if (tenantAdmin != null && tenantAdmin.getUserId() != null) {
+      List<Long> existing = sysUserWarehouseMapper.selectWarehouseIdsByUserId(tenantAdmin.getUserId());
       if (existing == null || !existing.contains(warehouseId)) {
         SysUserWarehouse uw = new SysUserWarehouse();
-        uw.setUserId(super01.getUserId());
+        uw.setUserId(tenantAdmin.getUserId());
         uw.setWarehouseId(warehouseId);
         uw.setStatus(0);
         uw.setTenantId(tenantId);
@@ -113,5 +113,16 @@ public class TenantFoundationAutoGrantServiceImpl implements ITenantFoundationAu
     }
     SysPost linked = sysPostMapper.selectHcSuperPostLinkedToCustomer(tenantId);
     return linked != null ? linked.getPostId() : null;
+  }
+
+  /** 优先 aspt_01…，其次历史 super_01 */
+  private SysUser findTenantAdminUser(String tenantId) {
+    for (int i = 1; i <= TenantAdminUsernames.maxSeq(); i++) {
+      SysUser u = sysUserMapper.selectUserByUserNameAndCustomerId(TenantAdminUsernames.formatAspt(i), tenantId);
+      if (u != null) {
+        return u;
+      }
+    }
+    return sysUserMapper.selectUserByUserNameAndCustomerId(TenantAdminUsernames.LEGACY_SUPER, tenantId);
   }
 }

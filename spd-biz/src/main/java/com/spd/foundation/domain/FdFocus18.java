@@ -6,7 +6,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 18类重点耗材维护 fd_focus18
+ * 18类重点耗材维护 fd_focus18（全库公共字典，与 fd_category68 一样不按租户隔离）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)

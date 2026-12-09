@@ -64,6 +64,12 @@ public interface ISysUserService
      */
     public SysUser selectUserByUserNameNoCustomer(String userName);
 
+    /** 有租户归属的同名用户列表（登录反查机构） */
+    java.util.List<SysUser> selectTenantUsersByUserName(String userName);
+
+    /** 用户名全局是否已占用 */
+    boolean isUserNameTakenGlobally(String userName);
+
     /**
      * 通过用户ID查询用户
      * 

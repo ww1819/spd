@@ -80,6 +80,20 @@ public interface SysUserMapper
     public SysUser selectUserByUserNameNoCustomer(String userName);
 
     /**
+     * 通过用户名查询有租户归属的用户（customer_id 非空），用于登录按账号反查组织机构。
+     */
+    @ResultMap("SysUserResult")
+    @Select("select u.user_id, u.dept_id, u.customer_id, u.his_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.create_by, u.create_time, u.remark "
+            + "from sys_user u "
+            + "where u.user_name = #{userName} and u.del_flag = '0' "
+            + "and u.customer_id is not null and u.customer_id <> ''")
+    java.util.List<SysUser> selectTenantUsersByUserName(@Param("userName") String userName);
+
+    /** 用户名是否已被任意租户/平台占用（del_flag=0） */
+    @Select("select count(1) from sys_user where user_name = #{userName} and del_flag = '0'")
+    int countByUserName(@Param("userName") String userName);
+
+    /**
      * 通过用户ID查询用户
      * 
      * @param userId 用户ID

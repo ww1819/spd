@@ -62,6 +62,14 @@ public enum TenantEnum {
     }
 
     /**
+     * 是否固定绑定唯一 customerId（院端特色逻辑依赖该 ID，每种类型仅允许一条客户）。
+     * 默认/示例类型可按机构名称生成编码，并允许多条同类型客户。
+     */
+    public boolean isExclusiveCustomerBinding() {
+        return this == HS_003 || this == ZQ_TCM;
+    }
+
+    /**
      * 根据 sb_customer.tenant_key（即枚举 name）解析
      */
     public static TenantEnum fromTenantKey(String tenantKey) {
@@ -95,7 +103,8 @@ public enum TenantEnum {
      */
     public static List<TenantEnumVo> toVoList() {
         return Arrays.stream(values())
-                .map(e -> new TenantEnumVo(e.name(), e.getCustomerId(), e.getCustomerCode(), e.getBranchKey(), e.getDisplayName()))
+                .map(e -> new TenantEnumVo(e.name(), e.getCustomerId(), e.getCustomerCode(), e.getBranchKey(),
+                    e.getDisplayName(), e.isExclusiveCustomerBinding()))
                 .collect(Collectors.toList());
     }
 
@@ -106,13 +115,17 @@ public enum TenantEnum {
         private final String customerCode;
         private final String branchKey;
         private final String displayName;
+        /** true=固定院端 ID，仅一条；false=按机构名称生成编码，可多条 */
+        private final boolean exclusiveCustomerBinding;
 
-        public TenantEnumVo(String name, String customerId, String customerCode, String branchKey, String displayName) {
+        public TenantEnumVo(String name, String customerId, String customerCode, String branchKey, String displayName,
+            boolean exclusiveCustomerBinding) {
             this.name = name;
             this.customerId = customerId;
             this.customerCode = customerCode;
             this.branchKey = branchKey;
             this.displayName = displayName;
+            this.exclusiveCustomerBinding = exclusiveCustomerBinding;
         }
 
         public String getName() { return name; }
@@ -120,5 +133,6 @@ public enum TenantEnum {
         public String getCustomerCode() { return customerCode; }
         public String getBranchKey() { return branchKey; }
         public String getDisplayName() { return displayName; }
+        public boolean isExclusiveCustomerBinding() { return exclusiveCustomerBinding; }
     }
 }

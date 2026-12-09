@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.spd.common.constant.TenantAdminUsernames;
 import com.spd.common.core.domain.entity.SysUser;
 import com.spd.common.utils.SecurityUtils;
 import com.spd.common.utils.StringUtils;
@@ -18,8 +19,6 @@ import com.spd.system.service.ITenantScopeService;
 
 @Service
 public class TenantScopeServiceImpl implements ITenantScopeService {
-
-  private static final String DEFAULT_TENANT_ADMIN_USERNAME = "super_01";
 
   @Autowired
   private SysPostMapper sysPostMapper;
@@ -40,7 +39,7 @@ public class TenantScopeServiceImpl implements ITenantScopeService {
     }
     try {
       if (userId.equals(SecurityUtils.getUserId())) {
-        if (DEFAULT_TENANT_ADMIN_USERNAME.equalsIgnoreCase(StringUtils.trimToEmpty(SecurityUtils.getUsername()))) {
+        if (TenantAdminUsernames.isTenantAdminUsername(SecurityUtils.getUsername())) {
           String effective = StringUtils.trimToEmpty(SecurityUtils.resolveEffectiveTenantId(null));
           if (StringUtils.isNotEmpty(effective) && cidParam.equalsIgnoreCase(effective)) {
             return true;
@@ -55,7 +54,7 @@ public class TenantScopeServiceImpl implements ITenantScopeService {
     if (u == null || !"0".equals(StringUtils.trimToEmpty(u.getDelFlag()))) {
       return false;
     }
-    if (!DEFAULT_TENANT_ADMIN_USERNAME.equalsIgnoreCase(StringUtils.trimToEmpty(u.getUserName()))) {
+    if (!TenantAdminUsernames.isTenantAdminUsername(u.getUserName())) {
       return false;
     }
     return cidParam.equalsIgnoreCase(StringUtils.trimToEmpty(u.getCustomerId()));

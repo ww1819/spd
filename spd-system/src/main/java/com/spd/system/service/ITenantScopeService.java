@@ -9,7 +9,7 @@ import java.util.Map;
 public interface ITenantScopeService {
 
   /**
-   * 是否为机构超级管理员：super_01 或租户内 super 岗位。
+   * 是否为机构超级管理员：aspt_NN / 历史 super_01，或租户内 super 岗位。
    */
   boolean isTenantSuper(Long userId, String customerId);
 

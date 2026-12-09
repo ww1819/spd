@@ -235,6 +235,22 @@ public class SysUserServiceImpl implements ISysUserService
         return userMapper.selectUserByUserNameNoCustomer(userName);
     }
 
+    @Override
+    public List<SysUser> selectTenantUsersByUserName(String userName)
+    {
+        return userMapper.selectTenantUsersByUserName(userName);
+    }
+
+    @Override
+    public boolean isUserNameTakenGlobally(String userName)
+    {
+        if (StringUtils.isEmpty(userName))
+        {
+            return false;
+        }
+        return userMapper.countByUserName(userName) > 0;
+    }
+
     /**
      * 通过用户ID查询用户
      *
