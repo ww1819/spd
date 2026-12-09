@@ -480,19 +480,97 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
       return;
     }
     String tid = StringUtils.trimToNull(tenantId);
-    List<SysUserMenu> rows = new ArrayList<>();
-    for (Long menuId : menuIds) {
-      if (menuId == null || menuId <= 0) {
-        continue;
+    final int batchSize = 300;
+    for (int from = 0; from < menuIds.size(); from += batchSize) {
+      int to = Math.min(from + batchSize, menuIds.size());
+      List<SysUserMenu> rows = new ArrayList<>(to - from);
+      for (Long menuId : menuIds.subList(from, to)) {
+        if (menuId == null || menuId <= 0) {
+          continue;
+        }
+        SysUserMenu um = new SysUserMenu();
+        um.setUserId(userId);
+        um.setMenuId(menuId);
+        um.setTenantId(tid);
+        rows.add(um);
       }
-      SysUserMenu um = new SysUserMenu();
-      um.setUserId(userId);
-      um.setMenuId(menuId);
-      um.setTenantId(tid);
-      rows.add(um);
+      if (!rows.isEmpty()) {
+        sysUserMenuMapper.batchUserMenu(rows);
+      }
     }
-    if (!rows.isEmpty()) {
-      sysUserMenuMapper.batchUserMenu(rows);
+  }
+
+  /**
+   * 机构授权保存后：收敛岗位/用户菜单到 hc_customer_menu，并回填机构管理员与 super 岗位。
+   */
+  @Override
+  @Transactional(rollbackFor = Exception.class)
+  public void applyCustomerMenuAuthSideEffects(String customerId, List<Long> menuIds) {
+    if (StringUtils.isEmpty(customerId)) {
+      return;
+    }
+    List<Long> ids = new ArrayList<>();
+    if (menuIds != null) {
+      for (Long menuId : menuIds) {
+        if (menuId != null && menuId > 0 && !ids.contains(menuId)) {
+          ids.add(menuId);
+        }
+      }
+    }
+
+    // 先按真源收敛：删除该租户下已不在 hc_customer_menu 的岗位/用户菜单（含历史脏数据）
+    sysPostMenuMapper.deletePostMenusNotInHcCustomerMenus(customerId);
+    hcUserPermissionMenuMapper.deleteHcUserPermissionMenusNotInHcCustomerMenus(customerId);
+    sysUserMenuMapper.deleteUserMenusNotInHcCustomerMenus(customerId);
+
+    SysPost superPost = resolveHcSuperPostForTenant(customerId);
+    SysUser tenantAdmin = findTenantAdminUser(customerId);
+    if (superPost == null && tenantAdmin == null) {
+      return;
+    }
+    String createBy = SecurityUtils.getUserIdStr();
+    String createByName = SecurityUtils.getUsernameSafe();
+
+    final int batchSize = 300;
+    if (superPost != null) {
+      sysPostMenuMapper.deletePostMenuByPostId(superPost.getPostId());
+      for (int from = 0; from < ids.size(); from += batchSize) {
+        int to = Math.min(from + batchSize, ids.size());
+        List<SysPostMenu> postMenus = new ArrayList<>(to - from);
+        for (Long menuId : ids.subList(from, to)) {
+          SysPostMenu pm = new SysPostMenu();
+          pm.setPostId(superPost.getPostId());
+          pm.setMenuId(menuId);
+          pm.setTenantId(customerId);
+          postMenus.add(pm);
+        }
+        if (!postMenus.isEmpty()) {
+          sysPostMenuMapper.batchPostMenu(postMenus);
+        }
+      }
+    }
+
+    if (tenantAdmin != null && tenantAdmin.getUserId() != null) {
+      hcUserPermissionMenuMapper.deleteByUserIdAndTenantId(tenantAdmin.getUserId(), customerId);
+      for (int from = 0; from < ids.size(); from += batchSize) {
+        int to = Math.min(from + batchSize, ids.size());
+        List<HcUserPermissionMenu> hcUserMenus = new ArrayList<>(to - from);
+        for (Long menuId : ids.subList(from, to)) {
+          HcUserPermissionMenu upm = new HcUserPermissionMenu();
+          upm.setId(UUID7.generateUUID7());
+          upm.setUserId(tenantAdmin.getUserId());
+          upm.setTenantId(customerId);
+          upm.setMenuId(menuId);
+          upm.setCreateBy(createBy);
+          upm.setCreateByName(createByName);
+          hcUserMenus.add(upm);
+        }
+        if (!hcUserMenus.isEmpty()) {
+          hcUserPermissionMenuMapper.batchInsert(hcUserMenus);
+        }
+      }
+      // 侧栏 getRouters 读 sys_user_menu，必须与机构授权一致
+      syncSysUserMenusForMaterial(tenantAdmin.getUserId(), ids, customerId);
     }
   }
 

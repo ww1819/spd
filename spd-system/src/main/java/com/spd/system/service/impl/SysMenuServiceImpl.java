@@ -1072,12 +1072,18 @@ public class SysMenuServiceImpl implements ISysMenuService
         List<Long> frontier = new ArrayList<>(have);
         while (!frontier.isEmpty())
         {
-            List<SysMenu> children = menuMapper.selectMenuListChildrenOfParents(frontier);
-            frontier = new ArrayList<>();
-            if (children == null)
+            // 大 IN 列表分批，避免单次 SQL 过长
+            List<SysMenu> children = new ArrayList<>();
+            for (int from = 0; from < frontier.size(); from += 400)
             {
-                break;
+                int to = Math.min(from + 400, frontier.size());
+                List<SysMenu> part = menuMapper.selectMenuListChildrenOfParents(frontier.subList(from, to));
+                if (part != null && !part.isEmpty())
+                {
+                    children.addAll(part);
+                }
             }
+            frontier = new ArrayList<>();
             for (SysMenu ch : children)
             {
                 if (ch == null || ch.getMenuId() == null)
@@ -1091,6 +1097,39 @@ public class SysMenuServiceImpl implements ISysMenuService
             }
         }
         return new ArrayList<>(have);
+    }
+
+    @Override
+    public void assertMenusAssignableToCustomer(List<Long> menuIds)
+    {
+        if (menuIds == null || menuIds.isEmpty())
+        {
+            return;
+        }
+        List<Long> ids = new ArrayList<>();
+        for (Long id : menuIds)
+        {
+            if (id != null && id > 0)
+            {
+                ids.add(id);
+            }
+        }
+        for (int from = 0; from < ids.size(); from += 400)
+        {
+            int to = Math.min(from + 400, ids.size());
+            List<SysMenu> menus = menuMapper.selectMenuByIds(ids.subList(from, to));
+            if (menus == null)
+            {
+                continue;
+            }
+            for (SysMenu menu : menus)
+            {
+                if (menu != null && "1".equals(menu.getIsPlatform()))
+                {
+                    throw new ServiceException("不能将平台管理菜单分配给客户，请从可分配菜单中选择");
+                }
+            }
+        }
     }
 
     /**

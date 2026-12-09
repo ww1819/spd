@@ -1,9 +1,7 @@
 package com.spd.web.controller.material;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,12 +34,8 @@ import com.spd.system.domain.hc.HcCustomerStatusLog;
 import com.spd.system.mapper.HcCustomerMenuMapper;
 import com.spd.system.mapper.HcCustomerPeriodLogMapper;
 import com.spd.system.mapper.HcCustomerStatusLogMapper;
-import com.spd.system.mapper.HcUserPermissionMenuMapper;
-import com.spd.system.mapper.SysPostMenuMapper;
 import com.spd.system.service.ISbCustomerService;
 import com.spd.system.service.ITenantDataPurgeService;
-import com.spd.common.core.domain.entity.SysMenu;
-import com.spd.common.exception.ServiceException;
 import com.spd.system.service.ISysMenuService;
 
 /**
@@ -60,10 +54,6 @@ public class HcCustomerController extends BaseController {
   private ISysMenuService sysMenuService;
   @Autowired
   private HcCustomerMenuMapper hcCustomerMenuMapper;
-  @Autowired
-  private HcUserPermissionMenuMapper hcUserPermissionMenuMapper;
-  @Autowired
-  private SysPostMenuMapper sysPostMenuMapper;
   @Autowired
   private ISbCustomerService sbCustomerService;
   @Autowired
@@ -196,7 +186,7 @@ public class HcCustomerController extends BaseController {
     return success(menuIds != null ? menuIds.stream().map(String::valueOf).collect(Collectors.toList()) : new ArrayList<>());
   }
 
-  /** 耗材客户权限：保存（覆盖）；收回的菜单会同步从该租户下工作组(sys_post_menu)与用户(hc_user_permission_menu)中移除；本次开通的菜单会同步标记 sys_menu.default_open_to_customer=1 */
+  /** 耗材客户权限：保存（覆盖）；收回的菜单会从岗位/用户菜单中移除，并回填机构管理员 sys_user_menu（侧栏真源）；本次开通同步 default_open_to_customer=1 */
   @PreAuthorize("@ss.hasPermi('hc:system:customer:query')")
   @PutMapping("/menu")
   @Transactional(rollbackFor = Exception.class)
@@ -217,53 +207,38 @@ public class HcCustomerController extends BaseController {
       }
     }
     // 勾选父目录时一并写入全部子孙菜单 ID，避免 hc_customer_menu 仅有父节点导致工作组/用户授权树缺少「收货确认」等子功能
-    List<Long> oldMenuIds = hcCustomerMenuMapper.selectMenuIdsByTenantId(customerId);
-    if (oldMenuIds == null) {
-      oldMenuIds = new ArrayList<>();
-    }
     menuIds = sysMenuService.expandMenuIdsWithDescendants(menuIds);
     // 去重，避免同批 insert 出现重复 (tenant_id, menu_id)
     menuIds = menuIds.stream().filter(id -> id != null && id > 0).distinct().collect(Collectors.toList());
-    for (Long menuId : menuIds) {
-      SysMenu menu = sysMenuService.selectMenuById(menuId);
-      if (menu != null && "1".equals(menu.getIsPlatform())) {
-        throw new ServiceException("不能将平台管理菜单分配给客户，请从可分配菜单中选择");
-      }
-    }
-    Set<Long> newMenuSet = new HashSet<>(menuIds);
-    List<Long> removedDirect = oldMenuIds.stream()
-        .filter(id -> id != null && id > 0 && !newMenuSet.contains(id))
-        .collect(Collectors.toList());
-    List<Long> removedExpanded = sysMenuService.expandMenuIdsWithDescendants(removedDirect);
-    List<Long> purgeMenuIds = removedExpanded.stream()
-        .filter(id -> id != null && id > 0 && !newMenuSet.contains(id))
-        .distinct()
-        .collect(Collectors.toList());
-    if (!purgeMenuIds.isEmpty()) {
-      hcUserPermissionMenuMapper.deleteByTenantIdAndMenuIds(customerId, purgeMenuIds);
-      sysPostMenuMapper.deleteByTenantIdAndMenuIds(customerId, purgeMenuIds);
-    }
+    // 批量校验平台菜单（禁止 N 次 selectMenuById，否则 600+ 菜单会拖过前端 10s 超时）
+    sysMenuService.assertMenusAssignableToCustomer(menuIds);
     String username = SecurityUtils.getUserIdStr();
     String createByName = SecurityUtils.getUsernameSafe();
     hcCustomerMenuMapper.deleteByTenantId(customerId);
     if (!menuIds.isEmpty()) {
-      List<HcCustomerMenu> list = new ArrayList<>();
-      for (Long menuId : menuIds) {
-        HcCustomerMenu e = new HcCustomerMenu();
-        e.setTenantId(customerId);
-        e.setMenuId(menuId);
-        e.setStatus("0");
-        e.setIsEnabled("1");
-        e.setCreateBy(username);
-        e.setCreateByName(createByName);
-        list.add(e);
+      final int batchSize = 300;
+      for (int from = 0; from < menuIds.size(); from += batchSize) {
+        int to = Math.min(from + batchSize, menuIds.size());
+        List<HcCustomerMenu> list = new ArrayList<>(to - from);
+        for (Long menuId : menuIds.subList(from, to)) {
+          HcCustomerMenu e = new HcCustomerMenu();
+          e.setTenantId(customerId);
+          e.setMenuId(menuId);
+          e.setStatus("0");
+          e.setIsEnabled("1");
+          e.setCreateBy(username);
+          e.setCreateByName(createByName);
+          list.add(e);
+        }
+        hcCustomerMenuMapper.batchInsert(list);
       }
-      hcCustomerMenuMapper.batchInsert(list);
     }
     // 客户授权保存时同步标记「默认对客户开放」，避免再到菜单管理单独勾选（功能重置、新租户默认授权依赖此标记）
     if (!menuIds.isEmpty()) {
       sysMenuService.markMenusDefaultOpenToCustomer(menuIds);
     }
+    // 关键：同步清理/回填 sys_user_menu、sys_post_menu、hc_user_permission_menu（否则机构管理员侧栏仍显示旧全量菜单）
+    sbCustomerService.applyCustomerMenuAuthSideEffects(customerId, menuIds);
     return success();
   }
 

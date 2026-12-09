@@ -186,6 +186,11 @@ public interface ISysMenuService
   List<Long> expandMenuIdsWithDescendants(List<Long> menuIds);
 
   /**
+   * 批量校验菜单可分配给客户（禁止平台菜单）；一次/分批查询，避免对每个 ID 单独 select。
+   */
+  void assertMenusAssignableToCustomer(List<Long> menuIds);
+
+  /**
    * 租户用户保存 sys_user_menu 时：将勾选的菜单扩展为包含所有非平台父级目录，否则 getRouters 仅从根组树时缺少父节点会导致侧栏不显示子菜单（如「收货确认」）。
    */
   List<Long> expandMenuIdsWithAncestorsForTenant(List<Long> menuIds);

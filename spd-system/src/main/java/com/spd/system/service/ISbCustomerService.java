@@ -64,6 +64,12 @@ public interface ISbCustomerService {
   void resetMaterialFunctions(String customerId);
 
   /**
+   * 机构授权保存后副作用：以当前 hc_customer_menu 为真源，清理该租户岗位/用户越权菜单，
+   * 并将机构管理员（aspt_NN）与 super 岗位菜单同步为本次授权结果（侧栏 getRouters 读 sys_user_menu）。
+   */
+  void applyCustomerMenuAuthSideEffects(String customerId, List<Long> menuIds);
+
+  /**
    * 开户初始化：为机构补齐管理员账号（aspt_01，已占用则 aspt_02…）、super 岗位与默认菜单。
    * 返回 userName、created、initPassword（仅新建时有值）。
    */
