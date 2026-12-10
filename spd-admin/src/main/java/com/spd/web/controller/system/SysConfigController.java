@@ -32,8 +32,8 @@ import com.spd.system.service.ISysConfigService;
 
 /**
  * 参数配置 信息操作处理。
- * 列表：平台需权限；租户可访问（与 getConfigKey 一致，供导航栏/打印等读取展示参数）。
- * 增删改/导出/详情/刷新缓存：仅平台用户。
+ * 全局模板：sys_config（平台维护）；本院覆盖：sys_config_tenant（机构管理员维护，互不影响）。
+ * 列表/按键取值：平台与机构均可；增删改定义仅平台；机构改键值写入本院覆盖。
  *
  * @author spd
  */
@@ -56,7 +56,9 @@ public class SysConfigController extends BaseController
     private ISbCustomerService sbCustomerService;
 
     /**
-     * 获取参数配置列表（平台：需 system:config:list；租户：已登录即可，用于前端机构名称/医院名称等）
+     * 获取参数配置列表。
+     * 平台：需 system:config:list；机构：已登录即可。
+     * 机构用户看到的键值为本院覆盖（无覆盖则回落全局模板）。
      */
     @PreAuthorize("(@ss.isPlatformUser() and @ss.hasPermi('system:config:list')) or @ss.isTenantUser()")
     @GetMapping("/list")
@@ -79,18 +81,19 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 根据参数编号获取详细信息（仅平台用户）
+     * 根据参数编号获取详细信息（叠加本院覆盖值）
      */
-    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:config:query')")
+    @PreAuthorize("(@ss.isPlatformUser() and @ss.hasPermi('system:config:query')) or (@ss.isTenantUser() and @ss.hasPermi('system:config:edit'))")
     @GetMapping(value = "/{configId}")
     public AjaxResult getInfo(@PathVariable Long configId)
     {
-        return success(configService.selectConfigById(configId));
+        return success(configService.selectConfigByIdForCurrentUser(configId));
     }
 
     /**
      * 根据参数键名查询参数值。
      * sys.hospital.name：优先取当前登录账号所属组织机构名称。
+     * 其余键：本院覆盖优先，否则全局模板。
      */
     @GetMapping(value = "/configKey/{configKey}")
     public AjaxResult getConfigKey(@PathVariable String configKey)
@@ -141,7 +144,7 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 新增参数配置（仅平台用户）
+     * 新增参数配置（仅平台用户；机构用户不能新增全局定义）
      */
     @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:config:add')")
     @Log(title = "参数管理", businessType = BusinessType.INSERT)
@@ -157,9 +160,10 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 修改参数配置（仅平台用户）
+     * 修改参数配置。
+     * 平台：改全局模板；机构管理员：写本院覆盖（需 system:config:edit）。
      */
-    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:config:edit')")
+    @PreAuthorize("(@ss.isPlatformUser() and @ss.hasPermi('system:config:edit')) or (@ss.isTenantUser() and @ss.hasPermi('system:config:edit'))")
     @Log(title = "参数管理", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody SysConfig config)
@@ -173,7 +177,7 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 按键名更新白名单参数（侧栏 Logo 等；有 system:config:edit 即可，不强制平台用户）
+     * 按键名更新白名单参数（侧栏 Logo 等；机构用户写本院覆盖）
      */
     @PreAuthorize("@ss.hasPermi('system:config:edit')")
     @Log(title = "参数管理", businessType = BusinessType.UPDATE)
@@ -204,9 +208,10 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 删除参数配置（仅平台用户）
+     * 删除参数配置。
+     * 平台：删全局定义；机构：清除本院覆盖（恢复为全局模板值）。
      */
-    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:config:remove')")
+    @PreAuthorize("(@ss.isPlatformUser() and @ss.hasPermi('system:config:remove')) or (@ss.isTenantUser() and @ss.hasPermi('system:config:remove'))")
     @Log(title = "参数管理", businessType = BusinessType.DELETE)
     @DeleteMapping("/{configIds}")
     public AjaxResult remove(@PathVariable Long[] configIds)
@@ -216,9 +221,9 @@ public class SysConfigController extends BaseController
     }
 
     /**
-     * 刷新参数缓存（仅平台用户）
+     * 刷新参数缓存。平台清全局；机构仅清本院覆盖缓存。
      */
-    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:config:remove')")
+    @PreAuthorize("(@ss.isPlatformUser() and @ss.hasPermi('system:config:remove')) or (@ss.isTenantUser() and @ss.hasPermi('system:config:remove'))")
     @Log(title = "参数管理", businessType = BusinessType.CLEAN)
     @DeleteMapping("/refreshCache")
     public AjaxResult refreshCache()

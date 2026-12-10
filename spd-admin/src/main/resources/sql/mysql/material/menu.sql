@@ -7219,7 +7219,7 @@ FROM DUAL WHERE @d_audit_parent IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM sys_m
 ON DUPLICATE KEY UPDATE menu_name = VALUES(menu_name), parent_id = VALUES(parent_id), order_num = VALUES(order_num), perms = VALUES(perms), update_time = VALUES(update_time);
 /
 
--- ---------- 数据备份管理（系统管理下；须早于下方 hc_customer_menu 回填）----------
+-- ---------- 数据备份管理（系统管理下；仅平台超管；不回填 hc_customer_menu）----------
 SET @data_backup_menu_id := (
   SELECT menu_id FROM sys_menu WHERE perms = 'system:dataBackup:list' AND menu_type = 'C' ORDER BY menu_id LIMIT 1
 );
@@ -7252,9 +7252,9 @@ SELECT
   NOW(),
   '1',
   NOW(),
-  '每日数据库备份路径/时间/启停（与定时任务 sys_job 联动）',
-  '0',
-  '1'
+  '每日数据库备份路径/时间/启停（与定时任务 sys_job 联动）；仅平台超管',
+  '1',
+  '0'
 FROM DUAL
 WHERE @data_backup_menu_id IS NULL
 ON DUPLICATE KEY UPDATE
@@ -7291,7 +7291,7 @@ INSERT INTO sys_menu (
   2301, '备份配置查询', @data_backup_menu_id, 1, '#', '', NULL,
   1, 0, 'F', '0', '0', 'system:dataBackup:query', '#',
   'admin', NOW(), '1', NOW(), '',
-  '0', '1'
+  '1', '0'
 FROM DUAL
 WHERE @data_backup_menu_id IS NOT NULL
   AND (
@@ -7305,6 +7305,7 @@ ON DUPLICATE KEY UPDATE
   perms = VALUES(perms),
   update_by = VALUES(update_by),
   update_time = VALUES(update_time),
+  is_platform = VALUES(is_platform),
   default_open_to_customer = VALUES(default_open_to_customer);
 /
 
@@ -7317,7 +7318,7 @@ INSERT INTO sys_menu (
   2302, '备份配置保存', @data_backup_menu_id, 2, '#', '', NULL,
   1, 0, 'F', '0', '0', 'system:dataBackup:edit', '#',
   'admin', NOW(), '1', NOW(), '',
-  '0', '1'
+  '1', '0'
 FROM DUAL
 WHERE @data_backup_menu_id IS NOT NULL
   AND (
@@ -7331,6 +7332,7 @@ ON DUPLICATE KEY UPDATE
   perms = VALUES(perms),
   update_by = VALUES(update_by),
   update_time = VALUES(update_time),
+  is_platform = VALUES(is_platform),
   default_open_to_customer = VALUES(default_open_to_customer);
 /
 
@@ -7343,7 +7345,7 @@ INSERT INTO sys_menu (
   2303, '备份启停', @data_backup_menu_id, 3, '#', '', NULL,
   1, 0, 'F', '0', '0', 'system:dataBackup:changeStatus', '#',
   'admin', NOW(), '1', NOW(), '',
-  '0', '1'
+  '1', '0'
 FROM DUAL
 WHERE @data_backup_menu_id IS NOT NULL
   AND (
@@ -7357,6 +7359,7 @@ ON DUPLICATE KEY UPDATE
   perms = VALUES(perms),
   update_by = VALUES(update_by),
   update_time = VALUES(update_time),
+  is_platform = VALUES(is_platform),
   default_open_to_customer = VALUES(default_open_to_customer);
 /
 
@@ -7369,7 +7372,7 @@ INSERT INTO sys_menu (
   2304, '立即备份', @data_backup_menu_id, 4, '#', '', NULL,
   1, 0, 'F', '0', '0', 'system:dataBackup:run', '#',
   'admin', NOW(), '1', NOW(), '',
-  '0', '1'
+  '1', '0'
 FROM DUAL
 WHERE @data_backup_menu_id IS NOT NULL
   AND (
@@ -7383,7 +7386,59 @@ ON DUPLICATE KEY UPDATE
   perms = VALUES(perms),
   update_by = VALUES(update_by),
   update_time = VALUES(update_time),
+  is_platform = VALUES(is_platform),
   default_open_to_customer = VALUES(default_open_to_customer);
+/
+
+-- 数据备份：收回机构授权（仅平台超管保留）
+DELETE FROM hc_customer_menu
+WHERE menu_id IN (
+  SELECT menu_id FROM (
+    SELECT menu_id FROM sys_menu
+    WHERE menu_id IN (2300, 2301, 2302, 2303, 2304)
+       OR IFNULL(perms, '') LIKE 'system:dataBackup:%'
+       OR component = 'system/dataBackup/index'
+  ) x
+);
+/
+DELETE FROM sys_role_menu
+WHERE menu_id IN (
+  SELECT menu_id FROM (
+    SELECT menu_id FROM sys_menu
+    WHERE menu_id IN (2300, 2301, 2302, 2303, 2304)
+       OR IFNULL(perms, '') LIKE 'system:dataBackup:%'
+       OR component = 'system/dataBackup/index'
+  ) x
+);
+/
+DELETE FROM sys_user_menu
+WHERE menu_id IN (
+  SELECT menu_id FROM (
+    SELECT menu_id FROM sys_menu
+    WHERE menu_id IN (2300, 2301, 2302, 2303, 2304)
+       OR IFNULL(perms, '') LIKE 'system:dataBackup:%'
+       OR component = 'system/dataBackup/index'
+  ) x
+);
+/
+DELETE FROM sys_post_menu
+WHERE menu_id IN (
+  SELECT menu_id FROM (
+    SELECT menu_id FROM sys_menu
+    WHERE menu_id IN (2300, 2301, 2302, 2303, 2304)
+       OR IFNULL(perms, '') LIKE 'system:dataBackup:%'
+       OR component = 'system/dataBackup/index'
+  ) x
+);
+/
+UPDATE sys_menu
+SET is_platform = '1',
+    default_open_to_customer = '0',
+    update_by = '1',
+    update_time = NOW()
+WHERE menu_id IN (2300, 2301, 2302, 2303, 2304)
+   OR IFNULL(perms, '') LIKE 'system:dataBackup:%'
+   OR component = 'system/dataBackup/index';
 /
 
 -- ---------- 25) 基础资料：收费项目维护（高低值属性维护 + 下载）----------
@@ -7606,11 +7661,6 @@ JOIN sys_menu m
     'gz:traceability:export',
     'gz:traceability:printMaterial',
     'gz:traceability:printBarcode',
-    'system:dataBackup:list',
-    'system:dataBackup:query',
-    'system:dataBackup:edit',
-    'system:dataBackup:changeStatus',
-    'system:dataBackup:run',
     'foundation:scmSupplier:list',
     'foundation:scmSupplier:query',
     'foundation:scmSupplier:export',

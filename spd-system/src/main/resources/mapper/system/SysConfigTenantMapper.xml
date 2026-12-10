@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.spd.system.mapper.SysConfigTenantMapper">
+
+    <resultMap type="SysConfigTenant" id="SysConfigTenantResult">
+        <id     property="id"            column="id" />
+        <result property="tenantId"      column="tenant_id" />
+        <result property="configKey"     column="config_key" />
+        <result property="configName"    column="config_name" />
+        <result property="configValue"   column="config_value" />
+        <result property="configType"    column="config_type" />
+        <result property="createBy"      column="create_by" />
+        <result property="createByName"  column="create_by_name" />
+        <result property="createTime"    column="create_time" />
+        <result property="updateBy"      column="update_by" />
+        <result property="updateByName"  column="update_by_name" />
+        <result property="updateTime"    column="update_time" />
+        <result property="remark"        column="remark" />
+    </resultMap>
+
+    <sql id="selectVo">
+        select id, tenant_id, config_key, config_name, config_value, config_type,
+               create_by, create_by_name, create_time, update_by, update_by_name, update_time, remark
+        from sys_config_tenant
+    </sql>
+
+    <select id="selectByTenantAndKey" resultMap="SysConfigTenantResult">
+        <include refid="selectVo"/>
+        where tenant_id = #{tenantId} and config_key = #{configKey}
+        limit 1
+    </select>
+
+    <select id="selectByTenantId" resultMap="SysConfigTenantResult">
+        <include refid="selectVo"/>
+        where tenant_id = #{tenantId}
+    </select>
+
+    <insert id="insertConfigTenant" parameterType="SysConfigTenant" useGeneratedKeys="true" keyProperty="id">
+        insert into sys_config_tenant (
+            tenant_id, config_key, config_name, config_value, config_type,
+            create_by, create_by_name, create_time, remark
+        ) values (
+            #{tenantId}, #{configKey}, #{configName}, #{configValue},
+            ifnull(#{configType}, 'N'),
+            #{createBy}, #{createByName}, sysdate(), #{remark}
+        )
+    </insert>
+
+    <update id="updateConfigTenant" parameterType="SysConfigTenant">
+        update sys_config_tenant
+        <set>
+            <if test="configName != null">config_name = #{configName},</if>
+            <if test="configValue != null">config_value = #{configValue},</if>
+            <if test="configType != null and configType != ''">config_type = #{configType},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateByName != null">update_by_name = #{updateByName},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_time = sysdate()
+        </set>
+        where tenant_id = #{tenantId} and config_key = #{configKey}
+    </update>
+
+    <delete id="deleteByTenantAndKey">
+        delete from sys_config_tenant
+        where tenant_id = #{tenantId} and config_key = #{configKey}
+    </delete>
+
+    <delete id="deleteByTenantAndKeys">
+        delete from sys_config_tenant
+        where tenant_id = #{tenantId}
+          and config_key in
+        <foreach item="k" collection="configKeys" open="(" separator="," close=")">
+            #{k}
+        </foreach>
+    </delete>
+</mapper>

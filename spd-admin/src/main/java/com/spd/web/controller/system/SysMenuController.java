@@ -46,9 +46,9 @@ public class SysMenuController extends BaseController
     private SbCustomerMapper sbCustomerMapper;
 
     /**
-     * 获取菜单列表
+     * 获取菜单列表（菜单管理页；仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:list')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:list')")
     @GetMapping("/list")
     public AjaxResult list(SysMenu menu)
     {
@@ -57,9 +57,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 根据菜单编号获取详细信息
+     * 根据菜单编号获取详细信息（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:query')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:query')")
     @GetMapping(value = "/{menuId}")
     public AjaxResult getInfo(@PathVariable Long menuId)
     {
@@ -67,9 +67,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 耗材菜单树（含默认对客户开放），用于批量设置
+     * 耗材菜单树（含默认对客户开放），用于批量设置（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:query')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:query')")
     @GetMapping("/defaultOpen/tree")
     public AjaxResult defaultOpenTree()
     {
@@ -77,9 +77,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 批量设置耗材菜单「默认对客户开放」
+     * 批量设置耗材菜单「默认对客户开放」（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:edit')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:edit')")
     @Log(title = "菜单管理", businessType = BusinessType.UPDATE)
     @PutMapping("/defaultOpen/batch")
     public AjaxResult batchDefaultOpen(@RequestBody List<Long> menuIds)
@@ -89,9 +89,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 批量赋权：在库耗材租户检索（名称、编码/拼音简码、租户ID 模糊）
+     * 批量赋权：在库耗材租户检索（名称、编码/拼音简码、租户ID 模糊）（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:edit')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:edit')")
     @GetMapping("/batchGrant/tenants")
     public TableDataInfo batchGrantTenants(@RequestParam(required = false) String keyword)
     {
@@ -101,9 +101,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 批量赋权：所选租户已有租户菜单权限（全部/部分拥有）
+     * 批量赋权：所选租户已有租户菜单权限（全部/部分拥有）（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:edit')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:edit')")
     @GetMapping("/batchGrant/existingMenuIds")
     public AjaxResult batchGrantExistingMenuIds(@RequestParam(required = false) String customerIds)
     {
@@ -120,9 +120,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 批量赋权：精确合并授予租户/其全部工作组/其全部用户
+     * 批量赋权：精确合并授予租户/其全部工作组/其全部用户（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:edit')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:edit')")
     @Log(title = "菜单管理", businessType = BusinessType.GRANT)
     @PostMapping("/batchGrant")
     public AjaxResult batchGrant(@RequestBody MenuBatchGrantBody body)
@@ -132,7 +132,7 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 获取菜单下拉树列表
+     * 获取菜单下拉树列表（角色/岗位授权等仍可用，不限平台）
      */
     @GetMapping("/treeselect")
     public AjaxResult treeselect(SysMenu menu,
@@ -148,7 +148,7 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 加载对应角色菜单列表树
+     * 加载对应角色菜单列表树（角色授权仍可用，不限平台）
      */
     @GetMapping(value = "/roleMenuTreeselect/{roleId}")
     public AjaxResult roleMenuTreeselect(@PathVariable("roleId") Long roleId)
@@ -161,9 +161,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 新增菜单
+     * 新增菜单（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:add')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:add')")
     @Log(title = "菜单管理", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@Validated @RequestBody SysMenu menu)
@@ -181,9 +181,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 修改菜单
+     * 修改菜单（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:edit')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:edit')")
     @Log(title = "菜单管理", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@Validated @RequestBody SysMenu menu)
@@ -205,9 +205,9 @@ public class SysMenuController extends BaseController
     }
 
     /**
-     * 删除菜单
+     * 删除菜单（仅平台超管）
      */
-    @PreAuthorize("@ss.hasPermi('system:menu:remove')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:menu:remove')")
     @Log(title = "菜单管理", businessType = BusinessType.DELETE)
     @DeleteMapping("/{menuId}")
     public AjaxResult remove(@PathVariable("menuId") Long menuId)

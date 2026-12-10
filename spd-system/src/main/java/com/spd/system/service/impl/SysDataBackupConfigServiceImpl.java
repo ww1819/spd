@@ -83,7 +83,11 @@ public class SysDataBackupConfigServiceImpl implements ISysDataBackupConfigServi
             throw new ServiceException("启用备份前请填写备份目录");
         }
         db.setBackupPath(StringUtils.trim(config.getBackupPath()));
-        db.setMysqldumpPath(StringUtils.trim(config.getMysqldumpPath()));
+        // 已改为内置 JDBC 导出 .nb3；mysqldump 路径字段保留兼容，前端不再维护
+        if (config.getMysqldumpPath() != null)
+        {
+            db.setMysqldumpPath(StringUtils.trim(config.getMysqldumpPath()));
+        }
         db.setBackupTime(normalizeTime(config.getBackupTime()));
         db.setEnabled("1".equals(config.getEnabled()) ? "1" : "0");
         db.setRetainDays(config.getRetainDays() == null ? 7 : config.getRetainDays());

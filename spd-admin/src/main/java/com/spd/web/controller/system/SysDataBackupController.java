@@ -19,7 +19,7 @@ import com.spd.system.domain.SysDataBackupConfig;
 import com.spd.system.service.ISysDataBackupConfigService;
 
 /**
- * 数据备份管理
+ * 数据备份管理（仅平台超管）
  */
 @RestController
 @RequestMapping("/system/dataBackup")
@@ -28,14 +28,14 @@ public class SysDataBackupController extends BaseController
     @Autowired
     private ISysDataBackupConfigService dataBackupConfigService;
 
-    @PreAuthorize("@ss.hasPermi('system:dataBackup:query')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:dataBackup:query')")
     @GetMapping
     public AjaxResult get()
     {
         return success(dataBackupConfigService.getOrCreateForCurrentTenant());
     }
 
-    @PreAuthorize("@ss.hasPermi('system:dataBackup:edit')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:dataBackup:edit')")
     @Log(title = "数据备份配置", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult save(@Validated @RequestBody SysDataBackupConfig config) throws SchedulerException, TaskException
@@ -44,7 +44,7 @@ public class SysDataBackupController extends BaseController
         return success();
     }
 
-    @PreAuthorize("@ss.hasPermi('system:dataBackup:changeStatus')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:dataBackup:changeStatus')")
     @Log(title = "数据备份启停", businessType = BusinessType.UPDATE)
     @PutMapping("/changeStatus")
     public AjaxResult changeStatus(@RequestBody SysDataBackupConfig body) throws SchedulerException
@@ -53,7 +53,7 @@ public class SysDataBackupController extends BaseController
         return success();
     }
 
-    @PreAuthorize("@ss.hasPermi('system:dataBackup:run')")
+    @PreAuthorize("@ss.isPlatformUser() and @ss.hasPermi('system:dataBackup:run')")
     @Log(title = "数据备份立即执行", businessType = BusinessType.OTHER)
     @PostMapping("/runNow")
     public AjaxResult runNow() throws SchedulerException

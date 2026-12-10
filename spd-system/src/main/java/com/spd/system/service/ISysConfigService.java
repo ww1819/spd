@@ -19,7 +19,7 @@ public interface ISysConfigService
     public SysConfig selectConfigById(Long configId);
 
     /**
-     * 根据键名查询参数配置信息
+     * 根据键名查询参数配置信息（有组织机构上下文时优先读本院覆盖）
      * 
      * @param configKey 参数键名
      * @return 参数键值
@@ -34,12 +34,17 @@ public interface ISysConfigService
     public boolean selectCaptchaEnabled();
 
     /**
-     * 查询参数配置列表
+     * 查询参数配置列表（租户用户：全局模板 + 本院覆盖值）
      * 
      * @param config 参数配置信息
      * @return 参数配置集合
      */
     public List<SysConfig> selectConfigList(SysConfig config);
+
+    /**
+     * 按主键查询；租户用户返回叠加本院覆盖后的值
+     */
+    public SysConfig selectConfigByIdForCurrentUser(Long configId);
 
     /**
      * 新增参数配置
@@ -50,7 +55,7 @@ public interface ISysConfigService
     public int insertConfig(SysConfig config);
 
     /**
-     * 修改参数配置
+     * 修改参数配置（平台写全局；机构管理员写本院覆盖）
      * 
      * @param config 参数配置信息
      * @return 结果
@@ -58,7 +63,7 @@ public interface ISysConfigService
     public int updateConfig(SysConfig config);
 
     /**
-     * 按键名更新参数值（白名单场景由 Controller 约束）
+     * 按键名更新参数值（白名单场景由 Controller 约束；机构用户写本院覆盖）
      *
      * @param configKey 参数键名
      * @param configValue 参数键值
@@ -68,7 +73,7 @@ public interface ISysConfigService
     public int updateConfigByKey(String configKey, String configValue, String updateBy);
 
     /**
-     * 批量删除参数信息
+     * 批量删除参数信息（平台删全局；机构仅清除本院覆盖）
      * 
      * @param configIds 需要删除的参数ID
      */
@@ -85,7 +90,7 @@ public interface ISysConfigService
     public void clearConfigCache();
 
     /**
-     * 重置参数缓存数据
+     * 重置参数缓存数据（机构用户仅清本院覆盖缓存）
      */
     public void resetConfigCache();
 

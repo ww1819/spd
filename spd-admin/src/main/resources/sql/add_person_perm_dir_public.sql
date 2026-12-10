@@ -48,7 +48,11 @@ WHERE menu_id = @log_menu AND parent_id = @system_root;
 
 UPDATE sys_menu SET parent_id = @person_perm, order_num = 1, is_platform = '0', default_open_to_customer = '1', update_by = '1', update_time = NOW() WHERE menu_id = 100; -- 用户管理
 UPDATE sys_menu SET parent_id = @person_perm, order_num = 2, is_platform = '0', default_open_to_customer = '1', update_by = '1', update_time = NOW() WHERE menu_id = 101; -- 角色管理
-UPDATE sys_menu SET parent_id = @person_perm, order_num = 3, is_platform = '0', default_open_to_customer = '1', update_by = '1', update_time = NOW() WHERE menu_id = 102; -- 菜单管理
+-- 菜单管理仅平台超管（不对机构开放）
+UPDATE sys_menu SET parent_id = @person_perm, order_num = 3, is_platform = '1', default_open_to_customer = '0', update_by = '1', update_time = NOW() WHERE menu_id = 102; -- 菜单管理
+UPDATE sys_menu SET parent_id = 102, is_platform = '1', default_open_to_customer = '0', update_by = '1', update_time = NOW()
+WHERE menu_id IN (1012, 1013, 1014, 1015)
+   OR (parent_id = 102 AND IFNULL(perms, '') LIKE 'system:menu:%');
 UPDATE sys_menu SET parent_id = @person_perm, order_num = 4, is_platform = '0', default_open_to_customer = '1', update_by = '1', update_time = NOW() WHERE menu_id = 104; -- 工作组
 
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
