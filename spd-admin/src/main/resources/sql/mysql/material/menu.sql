@@ -3850,13 +3850,16 @@ WHERE @shenhe_menu_id IS NOT NULL
 /
 
 -- 历史曾用动态 menu_id 插入的「订单审查」行：统一名称、父级（优先订单管理 3947）、路由 path
+-- 先取父级到变量，避免 MySQL「Can't specify target table for update in FROM clause」
+SET @shenhe_parent_fix := COALESCE(
+  (SELECT menu_id FROM sys_menu WHERE menu_id = 3947 LIMIT 1),
+  (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'orderMgmt' ORDER BY menu_id LIMIT 1),
+  (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'caigou' ORDER BY menu_id LIMIT 1)
+);
+/
 UPDATE sys_menu sm
 SET sm.menu_name = '订单审查',
-    sm.parent_id = COALESCE(
-      (SELECT menu_id FROM sys_menu WHERE menu_id = 3947 LIMIT 1),
-      (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'orderMgmt' ORDER BY menu_id LIMIT 1),
-      (SELECT menu_id FROM sys_menu WHERE menu_type = 'M' AND path = 'caigou' ORDER BY menu_id LIMIT 1)
-    ),
+    sm.parent_id = @shenhe_parent_fix,
     sm.path = 'shenhe',
     sm.component = 'caigou/shenhe/index',
     sm.perms = 'caigou:dingdan:list',
@@ -3866,7 +3869,8 @@ SET sm.menu_name = '订单审查',
     sm.status = '0',
     sm.update_by = '1',
     sm.update_time = NOW()
-WHERE sm.menu_type = 'C'
+WHERE @shenhe_parent_fix IS NOT NULL
+  AND sm.menu_type = 'C'
   AND sm.component = 'caigou/shenhe/index'
   AND sm.menu_id <> 3196;
 /

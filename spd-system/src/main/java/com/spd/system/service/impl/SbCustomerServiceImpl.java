@@ -898,7 +898,6 @@ public class SbCustomerServiceImpl implements ISbCustomerService {
 
     hcUserPermissionMenuMapper.deleteByUserIdAndTenantId(tenantAdmin.getUserId(), customerId);
     List<HcUserPermissionMenu> hcUserMenus = new ArrayList<>();
-    String createByName = SecurityUtils.getUsernameSafe();
     for (Long menuId : materialMenuIds) {
       if (menuId != null && menuId > 0) {
         HcUserPermissionMenu upm = new HcUserPermissionMenu();
