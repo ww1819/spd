@@ -6292,6 +6292,21 @@ CALL add_table_column('purchase_contract', 'pdf_file_path', 'varchar(500)', 'con
 /
 CALL add_table_column('purchase_contract', 'pdf_files', 'text', 'contract pdf files json', NULL);
 /
+-- ========== SCHEMA-GAP 2026-12-16: purchase_contract 审计姓名列（table.sql 已有；存量 upgrade 补齐） ==========
+CALL add_table_column('purchase_contract', 'create_by_name', 'varchar(64)', 'applicant name', NULL);
+/
+CALL add_table_column('purchase_contract', 'update_by_name', 'varchar(64)', 'updater name', NULL);
+/
+CALL add_table_column('purchase_contract', 'delete_by_name', 'varchar(64)', 'deleter name', NULL);
+/
+CALL add_table_column('purchase_contract', 'audit_by_name', 'varchar(64)', 'auditor name', NULL);
+/
+CALL add_table_column('purchase_contract_entry', 'create_by_name', 'varchar(64)', 'creator name', NULL);
+/
+CALL add_table_column('purchase_contract_entry', 'update_by_name', 'varchar(64)', 'updater name', NULL);
+/
+CALL add_table_column('purchase_contract_entry', 'delete_by_name', 'varchar(64)', 'deleter name', NULL);
+/
 
 -- ========== SCHEMA-GAP 2026-12-08: fd_material 文本列扩容（导入规格超长导致 Data truncation） ==========
 ALTER TABLE fd_material MODIFY COLUMN `speci` varchar(500) DEFAULT NULL COMMENT '规格';
