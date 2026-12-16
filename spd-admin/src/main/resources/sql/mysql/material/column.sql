@@ -6339,3 +6339,42 @@ CREATE TABLE IF NOT EXISTS `sys_user_ui_config` (
   KEY `idx_user_ui_config_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户界面个性化配置';
 /
+
+-- ========== SCHEMA-GAP 2026-12-16: 参数组织机构覆盖表（table.sql 已有；存量 upgrade 必含） ==========
+CREATE TABLE IF NOT EXISTS `sys_config_tenant` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `tenant_id` varchar(64) NOT NULL COMMENT '组织机构ID(sb_customer.customer_id)',
+  `config_key` varchar(100) NOT NULL COMMENT '参数键名',
+  `config_name` varchar(100) DEFAULT NULL COMMENT '参数名称(可选)',
+  `config_value` varchar(500) DEFAULT NULL COMMENT '参数键值(本院覆盖)',
+  `config_type` char(1) DEFAULT 'N' COMMENT '系统内置(覆盖行一般为N)',
+  `create_by` varchar(64) DEFAULT '' COMMENT '创建者',
+  `create_by_name` varchar(64) DEFAULT NULL COMMENT '创建者名称',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT '' COMMENT '更新者',
+  `update_by_name` varchar(64) DEFAULT NULL COMMENT '更新者名称',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_sys_config_tenant_key` (`tenant_id`, `config_key`),
+  KEY `idx_sys_config_tenant_tenant` (`tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='参数配置-组织机构覆盖';
+/
+
+-- ========== SCHEMA-GAP 2026-12-16: 发票复核/移交列（同源 stk_io_bill_invoice_review.sql；须进 upgrade） ==========
+CALL add_table_column('stk_io_bill', 'review_status', 'int DEFAULT 0', '发票复核状态 0未复核 1已复核', '0');
+/
+CALL add_table_column('stk_io_bill', 'review_by', 'varchar(64)', '发票复核人账号', NULL);
+/
+CALL add_table_column('stk_io_bill', 'review_by_name', 'varchar(64)', '发票复核人姓名', NULL);
+/
+CALL add_table_column('stk_io_bill', 'review_date', 'varchar(32)', '发票复核时间', NULL);
+/
+CALL add_table_column('stk_io_bill', 'transfer_status', 'int DEFAULT 0', '发票移交状态 0未移交 1已移交', '0');
+/
+CALL add_table_column('stk_io_bill', 'transfer_by', 'varchar(64)', '发票移交人账号', NULL);
+/
+CALL add_table_column('stk_io_bill', 'transfer_by_name', 'varchar(64)', '发票移交人姓名', NULL);
+/
+CALL add_table_column('stk_io_bill', 'transfer_date', 'varchar(32)', '发票移交时间', NULL);
+/

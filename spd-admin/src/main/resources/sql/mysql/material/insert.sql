@@ -117,3 +117,19 @@ WHERE (m.del_flag = 0 OR m.del_flag IS NULL)
       AND b.effective_to IS NULL
   );
 /
+
+-- ========== SCHEMA-GAP 2026-12-16: 客服信息参数种子（顶栏客服弹窗；可重复执行） ==========
+INSERT INTO sys_config (
+  config_name, config_key, config_value, config_type, create_by, create_time, remark
+)
+SELECT
+  '客服信息',
+  'sys.kefu.info',
+  CONCAT('0000-00000000', CHAR(10), '00000000000', CHAR(10), ''),
+  'Y',
+  'admin',
+  NOW(),
+  '参数键值1=客服技术电话；参数键值2=客服商务电话；参数键值3=微信客服二维码PNG地址。顶栏客服弹窗读取本参数。'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key = 'sys.kefu.info');
+/

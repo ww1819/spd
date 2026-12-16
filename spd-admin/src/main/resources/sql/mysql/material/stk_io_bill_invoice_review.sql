@@ -1,4 +1,6 @@
--- 发票录入：复核入库字段（已有库执行一次）
+-- 发票录入：复核入库/移交字段（已有库执行一次）
+-- 注意：SqlInit upgrade-scripts 默认不跑本文件；存量升级请以 material/column.sql
+-- （SCHEMA-GAP 2026-12-16 发票复核/移交列）为准，或手工执行本脚本。
 -- review_status 0未复核 1已复核
 
 SET @db = DATABASE();
