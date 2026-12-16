@@ -4521,6 +4521,20 @@ CREATE TABLE IF NOT EXISTS `sys_user_menu_hit` (
   KEY `idx_user_menu_hit_rank` (`user_id`, `tenant_id`, `hit_count`, `last_hit_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户菜单点击统计';
 /
+
+-- 用户界面个性化配置（首页视角/常用菜单/列显隐等；Mapper 依赖 uk(user_id,config_key)）
+CREATE TABLE IF NOT EXISTS `sys_user_ui_config` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `config_key` varchar(128) NOT NULL COMMENT '配置键',
+  `config_value` mediumtext COMMENT '配置值',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_ui_config` (`user_id`, `config_key`),
+  KEY `idx_user_ui_config_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户界面个性化配置';
+/
 -- ========== SCHEMA-GAP 2026-11-07: purchase price adjust / scrap bill (from *_public.sql) ==========
 CREATE TABLE IF NOT EXISTS `purchase_price_adjust` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'pk',

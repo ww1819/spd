@@ -6310,3 +6310,17 @@ ALTER TABLE fd_material MODIFY COLUMN `referred_name` varchar(255) DEFAULT NULL 
 /
 ALTER TABLE fd_material MODIFY COLUMN `brand` varchar(150) DEFAULT NULL COMMENT '品牌';
 /
+
+-- ========== SCHEMA-GAP 2026-12-16: 用户界面个性化配置（首页/列设置；存量库 upgrade 必含） ==========
+CREATE TABLE IF NOT EXISTS `sys_user_ui_config` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `config_key` varchar(128) NOT NULL COMMENT '配置键',
+  `config_value` mediumtext COMMENT '配置值',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_ui_config` (`user_id`, `config_key`),
+  KEY `idx_user_ui_config_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户界面个性化配置';
+/
