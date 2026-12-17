@@ -1,3 +1,8 @@
+-- =============================================================================
+-- 非 SqlInit 自动执行（material/_manual）
+-- 不在 application.yml 的 upgrade-scripts / full-scripts 清单中。
+-- 仅供手工运维、历史一次性补丁或对照；正式结构变更请写入 column.sql/table.sql 并 bump schema-version。
+-- =============================================================================
 -- 发票录入：复核入库/移交字段（已有库执行一次）
 -- 注意：SqlInit upgrade-scripts 默认不跑本文件；存量升级请以 material/column.sql
 -- （SCHEMA-GAP 2026-12-16 发票复核/移交列）为准，或手工执行本脚本。

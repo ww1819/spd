@@ -5507,155 +5507,80 @@ CALL add_table_column('purchase_price_adjust_entry', 'update_by_name', 'varchar(
 /
 CALL add_table_column('purchase_price_adjust_entry', 'delete_by_name', 'varchar(64)', 'deleter user_name snapshot', NULL);
 /
-CALL add_table_column('scm_certificate_config', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_certificate_config', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_certificate_type', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_certificate_type', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery_detail', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery_detail', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery_invoice', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_delivery_invoice', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_menu_auth', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier_apply', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier_apply', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier_apply', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier_permission', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_supplier_permission', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_user', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_hospital_user', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_manufacturer', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_manufacturer', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_material_category', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_material_category', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_material_dict', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_material_dict', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_notice_receiver', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_order', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_order', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_order_detail', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_order_detail', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_order_detail_delivery_rel', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_cert_license_snap', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_cert_license_snap', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_certificate', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_certificate', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_certificate', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_certificate_aux', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_product_certificate_aux', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_purchase_statistics', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_purchase_statistics', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_settlement', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_settlement', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_settlement', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_settlement_detail', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_settlement_detail', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_spd_supplier_bind', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_spd_supplier_bind', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_spd_tenant_bind', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_spd_tenant_bind', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_cert_change_log', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_certificate', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_certificate', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_certificate', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_code_mapping', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_code_mapping', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_export_log', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_menu_auth', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_user', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_user', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_supplier_user_apply', 'audit_by_name', 'varchar(64)', 'auditor user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant_menu', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant_menu_pause', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant_menu_pause', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant_status_period', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('scm_tenant_status_period', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
 CALL add_table_column('spd_foundation_data_snapshot', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
@@ -5931,11 +5856,8 @@ CALL add_table_column('wh_wh_apply_ck_entry_ref', 'create_by_name', 'varchar(64)
 /
 CALL add_table_column('wh_wh_apply_ck_entry_ref', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('zs_tp_order', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
-CALL add_table_column('zs_tp_order', 'update_by_name', 'varchar(64)', 'updater user_name snapshot', NULL);
 /
-CALL add_table_column('zs_tp_order_detail_delivery_rel', 'create_by_name', 'varchar(64)', 'creator user_name snapshot', NULL);
 /
 
 -- ========== business soft-delete delete_by/time (restored) ==========
@@ -6270,20 +6192,20 @@ CALL add_table_column('gz_refund_stock', 'ship_ref_status', 'int NOT NULL DEFAUL
 CALL add_table_column('gz_order', 'th_ref_status', 'int NOT NULL DEFAULT 0', 'å¤‡è´§éªŒæ”¶è¢«é€€è´§å¼•ç”¨çŠ¶æ€ï¼š0æœªå¼•ç”¨ 1éƒ¨åˆ† 2å…¨éƒ¨', '0');
 /
 
--- ========== SCHEMA-GAP 2026-12-02: purchase_contract À©Õ¹×Ö¶Î£¨ºÏÍ¬ÀàĞÍ/Ãû³Æ/ÖĞ±êºÅ/ÁªÏµĞÅÏ¢£© ==========
-CALL add_table_column('purchase_contract', 'contract_type', 'varchar(16) DEFAULT ''renew''', 'ºÏÍ¬ÀàĞÍ renewĞøÇ© newĞÂÇ©', 'renew');
+-- ========== SCHEMA-GAP 2026-12-02: purchase_contract ï¿½ï¿½Õ¹ï¿½Ö¶Î£ï¿½ï¿½ï¿½Í¬ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½/ï¿½Ğ±ï¿½ï¿½/ï¿½ï¿½Ïµï¿½ï¿½Ï¢ï¿½ï¿½ ==========
+CALL add_table_column('purchase_contract', 'contract_type', 'varchar(16) DEFAULT ''renew''', 'ï¿½ï¿½Í¬ï¿½ï¿½ï¿½ï¿½ renewï¿½ï¿½Ç© newï¿½ï¿½Ç©', 'renew');
 /
-CALL add_table_column('purchase_contract', 'contract_name', 'varchar(200)', 'ºÏÍ¬Ãû³Æ', NULL);
+CALL add_table_column('purchase_contract', 'contract_name', 'varchar(200)', 'ï¿½ï¿½Í¬ï¿½ï¿½ï¿½ï¿½', NULL);
 /
-CALL add_table_column('purchase_contract', 'bid_no', 'varchar(64)', 'ÖĞ±êºÅ', NULL);
+CALL add_table_column('purchase_contract', 'bid_no', 'varchar(64)', 'ï¿½Ğ±ï¿½ï¿½', NULL);
 /
-CALL add_table_column('purchase_contract', 'contact_name', 'varchar(64)', 'ÁªÏµÈË', NULL);
+CALL add_table_column('purchase_contract', 'contact_name', 'varchar(64)', 'ï¿½ï¿½Ïµï¿½ï¿½', NULL);
 /
-CALL add_table_column('purchase_contract', 'contact_phone', 'varchar(32)', 'ÁªÏµµç»°', NULL);
+CALL add_table_column('purchase_contract', 'contact_phone', 'varchar(32)', 'ï¿½ï¿½Ïµï¿½ç»°', NULL);
 /
-CALL add_table_column('purchase_contract', 'company_address', 'varchar(200)', '¹«Ë¾µØÖ·', NULL);
+CALL add_table_column('purchase_contract', 'company_address', 'varchar(200)', 'ï¿½ï¿½Ë¾ï¿½ï¿½Ö·', NULL);
 /
-CALL add_table_column('purchase_contract', 'social_credit_code', 'varchar(64)', 'Éç»áÍ³Ò»´úÂë', NULL);
+CALL add_table_column('purchase_contract', 'social_credit_code', 'varchar(64)', 'ï¿½ï¿½ï¿½Í³Ò»ï¿½ï¿½ï¿½ï¿½', NULL);
 /
 -- ========== SCHEMA-GAP 2026-12-04: purchase_contract PDF attachment ==========
 CALL add_table_column('purchase_contract', 'pdf_file_name', 'varchar(255)', 'contract pdf original name', NULL);
@@ -6378,3 +6300,6 @@ CALL add_table_column('stk_io_bill', 'transfer_by_name', 'varchar(64)', 'å‘ç¥¨ç
 /
 CALL add_table_column('stk_io_bill', 'transfer_date', 'varchar(32)', 'å‘ç¥¨ç§»äº¤æ—¶é—´', NULL);
 /
+-- ========== CROSS-DB CALLS REMOVED 2026-12-17 ==========
+-- scm_* / zs_tp_* add_table_column å·²ç§»å‡º SPD materialï¼ˆå± SCM/é—ç•™åº“ï¼‰ã€‚
+-- å‹¿å†å†™å›ï¼›è§ sql/mysql/README.md åŠ åˆ—çºªå¾‹ã€‚

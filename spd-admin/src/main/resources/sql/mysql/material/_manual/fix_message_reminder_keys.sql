@@ -1,3 +1,8 @@
+-- =============================================================================
+-- 非 SqlInit 自动执行（material/_manual）
+-- 不在 application.yml 的 upgrade-scripts / full-scripts 清单中。
+-- 仅供手工运维、历史一次性补丁或对照；正式结构变更请写入 column.sql/table.sql 并 bump schema-version。
+-- =============================================================================
 -- 一次性修复：消息提醒权限字段（登录/授权依赖）
 -- 在 Navicat / DBeaver / mysql 客户端执行本文件，或重启后端（column.sql 已含相同 CALL）
 

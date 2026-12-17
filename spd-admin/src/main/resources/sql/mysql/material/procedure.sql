@@ -9,6 +9,7 @@ CREATE PROCEDURE `add_table_column`(
 )
 add_column_block:
 BEGIN
+    DECLARE v_table_exists INT DEFAULT 0;
     DECLARE v_column_exists INT DEFAULT 0;
     SET p_default_value = IFNULL(p_default_value, NULL);
     SET @dynamic_sql = '';
@@ -19,6 +20,16 @@ BEGIN
         OR p_column_comment IS NULL OR p_column_comment = '' THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = '错误：表名、字段名、字段类型、字段注释不能为空！';
+    END IF;
+
+    -- 表不在本库时静默跳过（column.sql 含跨库/遗留表 CALL；勿抛错以免 SqlInit hasError 卡住 applied_version）
+    SELECT COUNT(*) INTO v_table_exists
+    FROM information_schema.TABLES
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = p_table_name;
+    IF v_table_exists = 0 THEN
+        SELECT CONCAT('提示：表【', p_table_name, '】不存在于当前库，跳过加列【', p_column_name, '】') AS 执行结果;
+        LEAVE add_column_block;
     END IF;
 
     SELECT COUNT(*) INTO v_column_exists

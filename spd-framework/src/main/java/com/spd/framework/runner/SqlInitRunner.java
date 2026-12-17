@@ -55,7 +55,6 @@ public class SqlInitRunner implements ApplicationRunner
 
     private static final String[] DEFAULT_FULL_SCRIPTS = {
         "table.sql",
-        "cleanup_duplicate_fd_supplier_factory.sql",
         "column.sql",
         "mat_scm_archive.sql",
         "view.sql",
@@ -66,7 +65,6 @@ public class SqlInitRunner implements ApplicationRunner
         "menu_dir_restructure.sql",
         "insert.sql",
         "focus18_data.sql",
-        "data_integrity.sql",
         "sql_init_manual_menu.sql"
     };
 
