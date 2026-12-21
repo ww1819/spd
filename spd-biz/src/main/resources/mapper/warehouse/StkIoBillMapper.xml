@@ -1532,6 +1532,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="reviewBy != null">review_by,</if>
             <if test="reviewByName != null">review_by_name,</if>
             <if test="reviewDate != null">review_date,</if>
+            <if test="transferStatus != null">transfer_status,</if>
+            <if test="transferBy != null">transfer_by,</if>
+            <if test="transferByName != null">transfer_by_name,</if>
+            <if test="transferDate != null">transfer_date,</if>
             <if test="proPerson != null">pro_person,</if>
             <if test="returnReason != null and returnReason != ''">return_reason,</if>
             <if test="isMonthInit != null">is_month_init,</if>
@@ -1582,6 +1586,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="reviewBy != null">#{reviewBy},</if>
             <if test="reviewByName != null">#{reviewByName},</if>
             <if test="reviewDate != null">#{reviewDate},</if>
+            <if test="transferStatus != null">#{transferStatus},</if>
+            <if test="transferBy != null">#{transferBy},</if>
+            <if test="transferByName != null">#{transferByName},</if>
+            <if test="transferDate != null">#{transferDate},</if>
             <if test="proPerson != null">#{proPerson},</if>
             <if test="returnReason != null and returnReason != ''">#{returnReason},</if>
             <if test="isMonthInit != null">#{isMonthInit},</if>

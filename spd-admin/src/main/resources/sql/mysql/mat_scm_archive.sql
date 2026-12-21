@@ -1,3 +1,0 @@
-﻿-- 【已迁移】本文件已并入 SqlInitRunner 路径：
---   classpath:sql/mysql/material/mat_scm_archive.sql
--- 启动 SPD（spd.sql.init.enabled=true）时随 material 脚本链自动执行，勿在此维护双份。
