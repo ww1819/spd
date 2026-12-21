@@ -1933,11 +1933,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectListPurInventory" parameterType="StkIoBill" resultType="java.util.HashMap">
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
-        select id,materialCode,materialName,billNo,billDate,billType,materialQty,price,materialAmt,
+        <!-- inventoryQty：按产品编码+仓库滚动结存；beginDate/单据类型在外层过滤，保证期初纳入结存 -->
+        select id,materialCode,materialName,billNo,billDate,billType,materialQty,inventoryQty,price,materialAmt,
                 batchNo,batchNumber,beginTime,endTime,materialSpeci,materialModel,unitName,factoryName,
                 financeCategoryName,departmentName,warehouseName,supplierCode,supplierName
         from (
-            select stk.id,m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
+            select id,entryId,materialCode,materialName,materialReferredName,billNo,billDate,billType,materialQty,price,materialAmt,
+                    batchNo,batchNumber,beginTime,endTime,materialSpeci,materialModel,unitName,factoryName,
+                    financeCategoryName,departmentName,warehouseName,supplierCode,supplierName,supplierReferredCode,
+                    SUM(materialQty) OVER (
+                        PARTITION BY materialCode, IFNULL(warehouseName, '')
+                        ORDER BY billDate ASC, id ASC, entryId ASC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                    ) AS inventoryQty
+            from (
+            select stk.id, IFNULL(b.id, 0) entryId, m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
                     stk.bill_type billType,
                     (case when stk.bill_type = 301 then -abs(IFNULL(b.qty, 0)) else abs(IFNULL(b.qty, 0)) end) materialQty,
                     b.price price,
@@ -1958,7 +1968,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             where stk.del_flag != 1 and stk.bill_status = 2 and stk.bill_type in (101,301) and stk.tenant_id = #{scopedTenantId}
             <if test="warehouseId != null "> and stk.warehouse_id = #{warehouseId}</if>
             union
-            select stk.id,m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
+            select stk.id, IFNULL(b.id, 0) entryId, m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
                     stk.bill_type billType,
                     (case when stk.bill_type = 201 then -abs(IFNULL(b.qty, 0)) else abs(IFNULL(b.qty, 0)) end) materialQty,
                     b.unit_price price,
@@ -1980,7 +1990,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="warehouseId != null "> and stk.warehouse_id = #{warehouseId}</if>
             union
             -- 调拨单：调出仓库记录（数量为负数，表示出库）
-            select stk.id,m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
+            select stk.id, IFNULL(b.id, 0) entryId, m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
                     stk.bill_type billType,-abs(IFNULL(b.qty, 0)) materialQty, b.unit_price price,
                     -abs(IFNULL(b.amt, 0)) materialAmt, b.batch_no batchNo, b.batch_number batchNumber, b.begin_time beginTime,
                     b.end_time endTime,m.speci materialSpeci,m.model materialModel,u.unit_name unitName,
@@ -1999,7 +2009,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="warehouseId != null "> and stk.warehouse_id = #{warehouseId}</if>
             union
             -- 调拨单：调入仓库记录（数量为正数，表示入库）
-            select stk.id,m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
+            select stk.id, IFNULL(b.id, 0) entryId, m.code materialCode,m.name materialName, m.referred_name materialReferredName, stk.bill_no billNo, stk.bill_date billDate,
                     stk.bill_type billType,abs(IFNULL(b.qty, 0)) materialQty, b.unit_price price,
                     abs(IFNULL(b.amt, 0)) materialAmt, b.batch_no batchNo, b.batch_number batchNumber, b.begin_time beginTime,
                     b.end_time endTime,m.speci materialSpeci,m.model materialModel,u.unit_name unitName,
@@ -2020,7 +2030,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             union
             -- 盘点：报表类型固定 502（与字典「盘点」一致；勿用 stock_type=501，会与调拨冲突并显示成「期初」）
             -- 直改库存时取盈亏数 profit_*（盘盈正、盘亏负）
-            select a.id,m.code materialCode,m.name materialName, m.referred_name materialReferredName, a.stock_no billNo,
+            select a.id, IFNULL(b.id, 0) entryId, m.code materialCode,m.name materialName, m.referred_name materialReferredName, a.stock_no billNo,
                     COALESCE(a.audit_date, a.stock_date) billDate,
                     502 billType,
                     (case when IFNULL(a.audit_adjusts_inventory, 0) = 1 then IFNULL(b.profit_qty, 0) else IFNULL(b.qty, 0) end) materialQty,
@@ -2045,7 +2055,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="warehouseId != null "> and a.warehouse_id = #{warehouseId}</if>
             union
             -- 报损：类型 801；数量/金额为负（与出库列示一致，减结存）
-            select b.id,m.code materialCode,m.name materialName, m.referred_name materialReferredName, b.bill_no billNo,
+            select b.id, IFNULL(e.id, 0) entryId, m.code materialCode,m.name materialName, m.referred_name materialReferredName, b.bill_no billNo,
                     COALESCE(b.audit_date, b.bill_date) billDate,
                     801 billType,
                     -abs(IFNULL(e.qty, 0)) materialQty,
@@ -2070,6 +2080,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             union
             -- 期初导入：类型 701
             select CRC32(CONCAT(IFNULL(sii.id,''), '-', IFNULL(sie.id,''))) id,
+                    IFNULL(sie.id, 0) entryId,
                     m.code materialCode,m.name materialName, m.referred_name materialReferredName, sii.bill_no billNo,
                     COALESCE(sii.audit_time, sii.stock_gen_time, sii.create_time) billDate,
                     701 billType,
@@ -2090,24 +2101,27 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             left join fd_finance_category fc on fc.finance_category_id = m.finance_category_id
             where IFNULL(sii.del_flag, 0) = 0 and sii.bill_status = 1 and sii.tenant_id = #{scopedTenantId}
             <if test="warehouseId != null "> and COALESCE(sie.warehouse_id, sii.warehouse_id) = #{warehouseId}</if>
-        ) t
+            ) t
+            <where>
+                <if test="billNo != null  and billNo != ''"> and billNo like concat('%', #{billNo}, '%')</if>
+                <if test="materialName != null and materialName != ''">
+                    and (materialName like concat('%', #{materialName}, '%')
+                         or materialCode like concat('%', #{materialName}, '%')
+                         or materialReferredName like concat('%', #{materialName}, '%'))
+                </if>
+                <if test="supplierKeyword != null and supplierKeyword != ''">
+                    and (supplierCode like concat('%', #{supplierKeyword}, '%')
+                         or supplierName like concat('%', #{supplierKeyword}, '%')
+                         or supplierReferredCode like concat('%', #{supplierKeyword}, '%'))
+                </if>
+                <if test="materialSpeciLike != null and materialSpeciLike != ''"> and materialSpeci like concat('%', #{materialSpeciLike}, '%')</if>
+                <if test="materialModelLike != null and materialModelLike != ''"> and materialModel like concat('%', #{materialModelLike}, '%')</if>
+                <if test="warehouseName != null and warehouseName != ''"> and warehouseName like concat('%', #{warehouseName}, '%')</if>
+                <if test="endDate != null"> and billDate &lt;= #{endDate}</if>
+            </where>
+        ) w
         <where>
-            <if test="billNo != null  and billNo != ''"> and billNo like concat('%', #{billNo}, '%')</if>
-            <if test="materialName != null and materialName != ''">
-                and (materialName like concat('%', #{materialName}, '%')
-                     or materialCode like concat('%', #{materialName}, '%')
-                     or materialReferredName like concat('%', #{materialName}, '%'))
-            </if>
-            <if test="supplierKeyword != null and supplierKeyword != ''">
-                and (supplierCode like concat('%', #{supplierKeyword}, '%')
-                     or supplierName like concat('%', #{supplierKeyword}, '%')
-                     or supplierReferredCode like concat('%', #{supplierKeyword}, '%'))
-            </if>
-            <if test="materialSpeciLike != null and materialSpeciLike != ''"> and materialSpeci like concat('%', #{materialSpeciLike}, '%')</if>
-            <if test="materialModelLike != null and materialModelLike != ''"> and materialModel like concat('%', #{materialModelLike}, '%')</if>
-            <if test="warehouseName != null and warehouseName != ''"> and warehouseName like concat('%', #{warehouseName}, '%')</if>
             <if test="beginDate != null"> and billDate &gt;= #{beginDate}</if>
-            <if test="endDate != null"> and billDate &lt;= #{endDate}</if>
             <if test="params.billTypeList != null and params.billTypeList.size() > 0">
                 and billType in
                 <foreach collection="params.billTypeList" item="type" open="(" separator="," close=")">
@@ -2118,7 +2132,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 and billType = #{billType}
             </if>
         </where>
-        order by billDate desc, id desc
+        order by billDate desc, id desc, entryId desc
     </select>
 
     <select id="selectListPurInventoryTotal" parameterType="StkIoBill" resultType="com.spd.common.core.page.TotalInfo">
