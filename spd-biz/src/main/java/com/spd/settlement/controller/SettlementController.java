@@ -39,7 +39,7 @@ public class SettlementController extends BaseController
     public TableDataInfo list(StkIoBill stkIoBill)
     {
         // 设置结算类型
-        stkIoBill.setBillType(501);
+        stkIoBill.setBillType(901);
         startPage();
         List<StkIoBill> list = stkIoBillService.selectStkIoBillList(stkIoBill);
         return getDataTable(list);
@@ -54,7 +54,7 @@ public class SettlementController extends BaseController
     public void export(HttpServletResponse response, StkIoBill stkIoBill)
     {
         // 设置结算类型
-        stkIoBill.setBillType(501);
+        stkIoBill.setBillType(901);
         List<StkIoBill> list = stkIoBillService.selectStkIoBillList(stkIoBill);
         ExcelUtil<StkIoBill> util = new ExcelUtil<StkIoBill>(StkIoBill.class);
         util.exportExcel(response, list, "结算数据");
@@ -67,7 +67,11 @@ public class SettlementController extends BaseController
     @GetMapping(value = "/{id}")
     public AjaxResult getInfo(@PathVariable("id") Long id)
     {
-        return success(stkIoBillService.selectStkIoBillById(id));
+        StkIoBill bill = stkIoBillService.selectStkIoBillById(id);
+        if (bill == null || bill.getBillType() == null || bill.getBillType() != 901) {
+            return error("结算单不存在");
+        }
+        return success(bill);
     }
 
     /**
@@ -79,7 +83,8 @@ public class SettlementController extends BaseController
     public AjaxResult add(@RequestBody StkIoBill stkIoBill)
     {
         // 设置结算类型
-        stkIoBill.setBillType(501);
+        stkIoBill.setBillType(901);
+        stkIoBill.setBillStatus(1);
         return toAjax(stkIoBillService.insertStkIoBill(stkIoBill));
     }
 
@@ -92,7 +97,7 @@ public class SettlementController extends BaseController
     public AjaxResult edit(@RequestBody StkIoBill stkIoBill)
     {
         // 设置结算类型
-        stkIoBill.setBillType(501);
+        stkIoBill.setBillType(901);
         return toAjax(stkIoBillService.updateStkIoBill(stkIoBill));
     }
 
@@ -104,7 +109,7 @@ public class SettlementController extends BaseController
     @PutMapping("/auditSettlement")
     public AjaxResult audit(@RequestBody JSONObject json)
     {
-        int result = stkIoBillService.auditStkIoBill(json.getString("id"), getUserIdStr());
+        int result = stkIoBillService.auditSettlementBill(json.getString("id"), getUserIdStr());
         return toAjax(result);
     }
 
@@ -116,6 +121,10 @@ public class SettlementController extends BaseController
     @DeleteMapping("/{ids}")
     public AjaxResult remove(@PathVariable Long ids)
     {
+        StkIoBill bill = stkIoBillService.selectStkIoBillById(ids);
+        if (bill == null || bill.getBillType() == null || bill.getBillType() != 901) {
+            return error("结算单不存在");
+        }
         return toAjax(stkIoBillService.deleteStkIoBillById(ids));
     }
 

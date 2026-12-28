@@ -6303,3 +6303,62 @@ CALL add_table_column('stk_io_bill', 'transfer_date', 'varchar(32)', '发票移�
 -- ========== CROSS-DB CALLS REMOVED 2026-12-17 ==========
 -- scm_* / zs_tp_* add_table_column 已移出 SPD material（属 SCM/遗留库）。
 -- 勿再写回；见 sql/mysql/README.md 加列纪律。
+
+-- ========== FIN-F-003：结算来源占用（schema-version 8）==========
+CALL add_table_column('stk_io_bill_entry', 'source_bill_id', 'bigint', '结算明细对应的来源单据ID', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'source_entry_id', 'bigint', '结算明细对应的来源明细ID', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'settle_status', 'int NOT NULL', '来源明细结算占用：0未结 1已占用未审 2已结算', '0');
+/
+CALL add_table_column('stk_io_bill_entry', 'settle_bill_id', 'bigint', '占用本行的结算单ID', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'settle_bill_no', 'varchar(64)', '占用本行的结算单号', NULL);
+/
+CALL add_table_column('stk_io_bill_entry', 'settled_qty', 'decimal(18,6) NOT NULL', '已结算数量（本期整行结清；拆结预留）', '0');
+/
+SET @idx_src_entry := (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'stk_io_bill_entry' AND index_name = 'idx_stk_io_entry_source_entry'
+);
+/
+SET @sql_src_entry := IF(@idx_src_entry = 0,
+  'CREATE INDEX idx_stk_io_entry_source_entry ON stk_io_bill_entry (source_entry_id)',
+  'SELECT 1');
+/
+PREPARE stmt_src_entry FROM @sql_src_entry;
+/
+EXECUTE stmt_src_entry;
+/
+DEALLOCATE PREPARE stmt_src_entry;
+/
+SET @idx_settle_bill := (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'stk_io_bill_entry' AND index_name = 'idx_stk_io_entry_settle_bill'
+);
+/
+SET @sql_settle_bill := IF(@idx_settle_bill = 0,
+  'CREATE INDEX idx_stk_io_entry_settle_bill ON stk_io_bill_entry (settle_bill_id)',
+  'SELECT 1');
+/
+PREPARE stmt_settle_bill FROM @sql_settle_bill;
+/
+EXECUTE stmt_settle_bill;
+/
+DEALLOCATE PREPARE stmt_settle_bill;
+/
+SET @idx_settle_status := (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'stk_io_bill_entry' AND index_name = 'idx_stk_io_entry_settle_status'
+);
+/
+SET @sql_settle_status := IF(@idx_settle_status = 0,
+  'CREATE INDEX idx_stk_io_entry_settle_status ON stk_io_bill_entry (tenant_id, settle_status)',
+  'SELECT 1');
+/
+PREPARE stmt_settle_status FROM @sql_settle_status;
+/
+EXECUTE stmt_settle_status;
+/
+DEALLOCATE PREPARE stmt_settle_status;
+/

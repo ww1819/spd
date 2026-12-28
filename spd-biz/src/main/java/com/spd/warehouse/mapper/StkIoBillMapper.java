@@ -155,7 +155,19 @@ public interface StkIoBillMapper
 
     Long selectThMaxSerial(@Param("date") String date);
 
-    Long selectJsMaxSerial(@Param("date") String date);
+    Long selectJsMaxSerial(@Param("prefix") String prefix, @Param("date") String date);
+
+    StkIoBillEntry selectStkIoBillEntryById(@Param("id") Long id);
+
+    int occupySettlementSource(@Param("sourceEntryId") Long sourceEntryId,
+        @Param("settleBillId") Long settleBillId, @Param("settleBillNo") String settleBillNo);
+
+    int releaseSettlementOccupyByBillId(@Param("settleBillId") Long settleBillId);
+
+    int markSettlementOccupiedAsSettled(@Param("settleBillId") Long settleBillId);
+
+    int casAuditSettlementBill(@Param("id") Long id, @Param("auditBy") String auditBy,
+        @Param("auditByName") String auditByName);
 
     /**
      * 逻辑删除

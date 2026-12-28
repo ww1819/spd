@@ -79,6 +79,9 @@ public interface IStkIoBillService
      */
     int auditStkIoBill(String id,String auditBy);
 
+    /** 结算单审核：只改状态与来源占用，不过账、不写仓库流水 */
+    int auditSettlementBill(String id, String auditBy);
+
     /**
      * 新增出库
      *

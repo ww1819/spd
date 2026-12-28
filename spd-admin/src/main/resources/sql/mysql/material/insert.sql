@@ -88,6 +88,62 @@ SELECT 8, '报损', '801', 'bill_type', '', 'danger', 'N', '0', 'admin', NOW(), 
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_type = 'bill_type' AND dict_value = '801');
 /
+INSERT INTO sys_dict_data (dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_by, create_time, remark)
+SELECT 9, '结算', '901', 'bill_type', '', 'success', 'N', '0', 'admin', NOW(), 'stk_io_bill 结算单，不过账'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_type = 'bill_type' AND dict_value = '901');
+/
+
+-- FIN-F-003：历史结算单 501+JS% 迁为 901（调拨仍为 501）
+UPDATE stk_io_bill
+SET bill_type = 901
+WHERE bill_type = 501
+  AND bill_no LIKE 'JS%'
+  AND (del_flag IS NULL OR del_flag != 1);
+/
+
+-- 历史已审结算：无 source_entry_id 时按物料+批次占用已审入/出库明细（与旧防重口径一致）
+UPDATE stk_io_bill_entry src
+INNER JOIN stk_io_bill srcb ON srcb.id = src.paren_id
+INNER JOIN stk_io_bill_entry se ON se.material_id = src.material_id
+  AND IFNULL(se.batch_no, '') = IFNULL(src.batch_no, '')
+  AND (se.del_flag IS NULL OR se.del_flag != 1)
+INNER JOIN stk_io_bill s ON s.id = se.paren_id
+  AND s.bill_type = 901
+  AND s.bill_status = 2
+  AND (s.del_flag IS NULL OR s.del_flag != 1)
+  AND s.tenant_id = srcb.tenant_id
+SET src.settle_status = 2,
+    src.settle_bill_id = s.id,
+    src.settle_bill_no = s.bill_no,
+    src.settled_qty = IFNULL(src.qty, 0)
+WHERE srcb.bill_status = 2
+  AND srcb.bill_type IN (101, 201)
+  AND (src.del_flag IS NULL OR src.del_flag != 1)
+  AND (srcb.del_flag IS NULL OR srcb.del_flag != 1)
+  AND IFNULL(src.settle_status, 0) = 0;
+/
+
+-- 历史未审结算：同样按物料+批次占用，状态=已占用未审
+UPDATE stk_io_bill_entry src
+INNER JOIN stk_io_bill srcb ON srcb.id = src.paren_id
+INNER JOIN stk_io_bill_entry se ON se.material_id = src.material_id
+  AND IFNULL(se.batch_no, '') = IFNULL(src.batch_no, '')
+  AND (se.del_flag IS NULL OR se.del_flag != 1)
+INNER JOIN stk_io_bill s ON s.id = se.paren_id
+  AND s.bill_type = 901
+  AND IFNULL(s.bill_status, 1) = 1
+  AND (s.del_flag IS NULL OR s.del_flag != 1)
+  AND s.tenant_id = srcb.tenant_id
+SET src.settle_status = 1,
+    src.settle_bill_id = s.id,
+    src.settle_bill_no = s.bill_no
+WHERE srcb.bill_status = 2
+  AND srcb.bill_type IN (101, 201)
+  AND (src.del_flag IS NULL OR src.del_flag != 1)
+  AND (srcb.del_flag IS NULL OR srcb.del_flag != 1)
+  AND IFNULL(src.settle_status, 0) = 0;
+/
 
 -- ========== HV-X-003：已有 his_charge_item_id 的耗材回填「当前生效」对照履历（可重复执行）==========
 -- 表结构：material/table.sql → fd_material_his_charge_bind；手工同源：docs/sql/HV-X-003-material-his-charge-bind.sql

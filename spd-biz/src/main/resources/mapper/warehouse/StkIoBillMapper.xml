@@ -181,6 +181,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="settlementType"    column="sub_settlement_type"    />
         <result property="whApplyEntryId"    column="sub_wh_apply_entry_id"    />
         <result property="depPurApplyEntryId"    column="sub_dep_pur_apply_entry_id"    />
+        <result property="sourceBillId"    column="sub_source_bill_id"    />
+        <result property="sourceEntryId"    column="sub_source_entry_id"    />
+        <result property="settleStatus"    column="sub_settle_status"    />
+        <result property="settleBillId"    column="sub_settle_bill_id"    />
+        <result property="settleBillNo"    column="sub_settle_bill_no"    />
+        <result property="settledQty"    column="sub_settled_qty"    />
         <result property="deliveryLineSign" column="sub_delivery_line_sign" />
         <result property="deliveryLineQtyCap" column="sub_delivery_line_qty_cap" />
         <result property="fixedPackageBarcode" column="sub_fixed_package_barcode" />
@@ -1456,6 +1462,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                 b.remark as sub_remark, b.kc_no as sub_kc_no, b.stk_inventory_id as sub_stk_inventory_id, b.dep_inventory_id as sub_dep_inventory_id, b.warehouse_id as sub_warehouse_id, b.main_barcode as sub_main_barcode, b.sub_barcode as sub_sub_barcode, b.suppler_id as sub_suppler_id, b.settlement_type as sub_settlement_type,
                 b.wh_apply_entry_id as sub_wh_apply_entry_id,
                 b.dep_pur_apply_entry_id as sub_dep_pur_apply_entry_id,
+                b.source_bill_id as sub_source_bill_id, b.source_entry_id as sub_source_entry_id,
+                b.settle_status as sub_settle_status, b.settle_bill_id as sub_settle_bill_id,
+                b.settle_bill_no as sub_settle_bill_no, b.settled_qty as sub_settled_qty,
                 b.delivery_line_sign as sub_delivery_line_sign, b.delivery_line_qty_cap as sub_delivery_line_qty_cap,
                 b.fixed_package_barcode as sub_fixed_package_barcode,
                 b.warehouse_id_str as sub_warehouse_id_str, b.supplier_id_str as sub_supplier_id_str, b.department_id_str as sub_department_id_str,
@@ -1728,6 +1737,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
                suppler_id, settlement_type, wh_apply_entry_id, dep_pur_apply_entry_id, delivery_line_sign, delivery_line_qty_cap, fixed_package_barcode,
                warehouse_id_str, supplier_id_str, department_id_str,
                his_pharmacy_stock_id, his_storage_stock_id, his_stock_query_id,
+               source_bill_id, source_entry_id, settle_status, settle_bill_id, settle_bill_no, settled_qty,
                tenant_id, create_by, create_by_name, create_time, update_by, update_by_name, update_time,
                delete_by, delete_by_name, delete_time
         from stk_io_bill_entry
@@ -1767,6 +1777,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="settlementType != null">settlement_type = #{settlementType},</if>
             <if test="whApplyEntryId != null">wh_apply_entry_id = #{whApplyEntryId},</if>
             <if test="depPurApplyEntryId != null">dep_pur_apply_entry_id = #{depPurApplyEntryId},</if>
+            <if test="sourceBillId != null">source_bill_id = #{sourceBillId},</if>
+            <if test="sourceEntryId != null">source_entry_id = #{sourceEntryId},</if>
+            <if test="settleStatus != null">settle_status = #{settleStatus},</if>
+            <if test="settleBillId != null">settle_bill_id = #{settleBillId},</if>
+            <if test="settleBillNo != null">settle_bill_no = #{settleBillNo},</if>
+            <if test="settledQty != null">settled_qty = #{settledQty},</if>
             <if test="deliveryLineSign != null">delivery_line_sign = #{deliveryLineSign},</if>
             <if test="deliveryLineQtyCap != null">delivery_line_qty_cap = #{deliveryLineQtyCap},</if>
             <if test="fixedPackageBarcode != null">fixed_package_barcode = #{fixedPackageBarcode},</if>
@@ -1794,9 +1810,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         <bind name="_createByAuto" value="@com.spd.common.utils.SecurityUtils@getUserIdStr()" />
         <bind name="_createByNameAuto" value="@com.spd.common.utils.SecurityUtils@getUsernameSafe()" />
-        insert into stk_io_bill_entry(paren_id, bill_no, commodity_id, material_id, material_name, material_speci, material_model, material_factory_id, unit_price, qty, price, amt, batch_no, batch_number, begin_time, end_time, del_flag, remark, kc_no, stk_inventory_id, dep_inventory_id, warehouse_id, main_barcode, sub_barcode, suppler_id, settlement_type, wh_apply_entry_id, dep_pur_apply_entry_id, delivery_line_sign, delivery_line_qty_cap, fixed_package_barcode, warehouse_id_str, supplier_id_str, department_id_str, his_pharmacy_stock_id, his_storage_stock_id, his_stock_query_id, tenant_id, create_by, create_by_name, create_time) values
+        insert into stk_io_bill_entry(paren_id, bill_no, commodity_id, material_id, material_name, material_speci, material_model, material_factory_id, unit_price, qty, price, amt, batch_no, batch_number, begin_time, end_time, del_flag, remark, kc_no, stk_inventory_id, dep_inventory_id, warehouse_id, main_barcode, sub_barcode, suppler_id, settlement_type, wh_apply_entry_id, dep_pur_apply_entry_id, source_bill_id, source_entry_id, delivery_line_sign, delivery_line_qty_cap, fixed_package_barcode, warehouse_id_str, supplier_id_str, department_id_str, his_pharmacy_stock_id, his_storage_stock_id, his_stock_query_id, tenant_id, create_by, create_by_name, create_time) values
 		<foreach item="item" index="index" collection="list" separator=",">
-            (#{item.parenId}, #{item.billNo}, #{item.commodityId}, #{item.materialId}, #{item.materialName}, #{item.materialSpeci}, #{item.materialModel}, #{item.materialFactoryId}, #{item.unitPrice}, #{item.qty}, #{item.price}, #{item.amt}, #{item.batchNo}, #{item.batchNumber}, #{item.beginTime}, #{item.endTime}, COALESCE(#{item.delFlag}, 0), #{item.remark}, #{item.kcNo}, #{item.stkInventoryId}, #{item.depInventoryId}, #{item.warehouseId}, #{item.mainBarcode}, #{item.subBarcode}, #{item.supplerId}, #{item.settlementType}, #{item.whApplyEntryId}, #{item.depPurApplyEntryId}, #{item.deliveryLineSign}, #{item.deliveryLineQtyCap}, #{item.fixedPackageBarcode}, #{item.warehouseIdStr}, #{item.supplierIdStr}, #{item.departmentIdStr}, #{item.hisPharmacyStockId}, #{item.hisStorageStockId}, #{item.hisStockQueryId}, #{scopedTenantId}, #{_createByAuto}, #{_createByNameAuto}, now())
+            (#{item.parenId}, #{item.billNo}, #{item.commodityId}, #{item.materialId}, #{item.materialName}, #{item.materialSpeci}, #{item.materialModel}, #{item.materialFactoryId}, #{item.unitPrice}, #{item.qty}, #{item.price}, #{item.amt}, #{item.batchNo}, #{item.batchNumber}, #{item.beginTime}, #{item.endTime}, COALESCE(#{item.delFlag}, 0), #{item.remark}, #{item.kcNo}, #{item.stkInventoryId}, #{item.depInventoryId}, #{item.warehouseId}, #{item.mainBarcode}, #{item.subBarcode}, #{item.supplerId}, #{item.settlementType}, #{item.whApplyEntryId}, #{item.depPurApplyEntryId}, #{item.sourceBillId}, #{item.sourceEntryId}, #{item.deliveryLineSign}, #{item.deliveryLineQtyCap}, #{item.fixedPackageBarcode}, #{item.warehouseIdStr}, #{item.supplierIdStr}, #{item.departmentIdStr}, #{item.hisPharmacyStockId}, #{item.hisStorageStockId}, #{item.hisStockQueryId}, #{scopedTenantId}, #{_createByAuto}, #{_createByNameAuto}, now())
         </foreach>
     </insert>
 
@@ -1921,9 +1937,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
         select max(cast(substring(bill_no, 11) as unsigned))
         from stk_io_bill
-        where bill_no like concat('DB', #{date}, '%')
+        where bill_no like concat(#{prefix}, #{date}, '%')
         and length(bill_no) &gt; 10
-        and (del_flag is null or del_flag != 1)
         and tenant_id = #{scopedTenantId}
     </select>
 
@@ -2480,6 +2495,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             b.main_barcode as sub_main_barcode,
             b.sub_barcode as sub_sub_barcode,
             b.suppler_id as sub_suppler_id,
+            b.id as sub_source_entry_id,
+            b.paren_id as sub_source_bill_id,
+            b.settle_status as sub_settle_status,
             b.delivery_line_sign as sub_delivery_line_sign,
             b.delivery_line_qty_cap as sub_delivery_line_qty_cap,
             b.fixed_package_barcode as sub_fixed_package_barcode,
@@ -2541,17 +2559,29 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             (w.settlement_type = '3' and stk.bill_type = 201) or
             (w.settlement_type IS NULL and (stk.bill_type = 101 or stk.bill_type = 201))
         )
-        <!-- 排除已经生成结算单的产品：检查该产品是否已经在结算单明细中 -->
+        <!-- FIN-F-003：按来源明细占用排除；历史无 source_entry_id 的结算单仍按物料+批次兜底 -->
+        and IFNULL(b.settle_status, 0) = 0
         and not exists (
-            select 1 
+            select 1
             from stk_io_bill settlement
-            left join stk_io_bill_entry settlement_entry on settlement_entry.paren_id = settlement.id and settlement_entry.del_flag != 1
-            where settlement.del_flag != 1
+            inner join stk_io_bill_entry settlement_entry on settlement_entry.paren_id = settlement.id
+              and (settlement_entry.del_flag is null or settlement_entry.del_flag != 1)
+            where (settlement.del_flag is null or settlement.del_flag != 1)
             and settlement.tenant_id = #{scopedTenantId}
-            and settlement.bill_type = 501
+            and settlement.bill_type = 901
+            and settlement_entry.source_entry_id = b.id
+        )
+        and not exists (
+            select 1
+            from stk_io_bill settlement
+            inner join stk_io_bill_entry settlement_entry on settlement_entry.paren_id = settlement.id
+              and (settlement_entry.del_flag is null or settlement_entry.del_flag != 1)
+            where (settlement.del_flag is null or settlement.del_flag != 1)
+            and settlement.tenant_id = #{scopedTenantId}
+            and settlement.bill_type = 901
+            and settlement_entry.source_entry_id is null
             and settlement_entry.material_id = b.material_id
             and settlement_entry.batch_no = b.batch_no
-            and settlement.bill_status = 2
         )
         order by stk.audit_date desc, stk.id desc, b.id desc
     </select>
@@ -5099,4 +5129,75 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             e.id desc
         limit 1
     </select>
+
+    <select id="selectStkIoBillEntryById" resultType="com.spd.warehouse.domain.StkIoBillEntry">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        select id, paren_id as parenId, bill_no as billNo, material_id as materialId, qty, batch_no as batchNo,
+               warehouse_id as warehouseId, settle_status as settleStatus, settle_bill_id as settleBillId,
+               source_bill_id as sourceBillId, source_entry_id as sourceEntryId, tenant_id as tenantId, del_flag as delFlag
+        from stk_io_bill_entry
+        where id = #{id}
+          and tenant_id = #{scopedTenantId}
+          and (del_flag is null or del_flag != 1)
+        limit 1
+    </select>
+
+    <update id="occupySettlementSource">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        update stk_io_bill_entry src
+        inner join stk_io_bill b on b.id = src.paren_id and b.tenant_id = src.tenant_id
+        set src.settle_status = 1,
+            src.settle_bill_id = #{settleBillId},
+            src.settle_bill_no = #{settleBillNo},
+            src.update_time = now()
+        where src.id = #{sourceEntryId}
+          and src.tenant_id = #{scopedTenantId}
+          and (src.del_flag is null or src.del_flag != 1)
+          and (b.del_flag is null or b.del_flag != 1)
+          and b.bill_status = 2
+          and b.bill_type in (101, 201)
+          and IFNULL(src.settle_status, 0) = 0
+    </update>
+
+    <update id="releaseSettlementOccupyByBillId">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        update stk_io_bill_entry
+        set settle_status = 0,
+            settle_bill_id = null,
+            settle_bill_no = null,
+            settled_qty = 0,
+            update_time = now()
+        where settle_bill_id = #{settleBillId}
+          and tenant_id = #{scopedTenantId}
+          and IFNULL(settle_status, 0) = 1
+    </update>
+
+    <update id="markSettlementOccupiedAsSettled">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        update stk_io_bill_entry
+        set settle_status = 2,
+            settled_qty = IFNULL(qty, 0),
+            update_time = now()
+        where settle_bill_id = #{settleBillId}
+          and tenant_id = #{scopedTenantId}
+          and IFNULL(settle_status, 0) = 1
+          and (del_flag is null or del_flag != 1)
+    </update>
+
+    <update id="casAuditSettlementBill">
+        <bind name="scopedTenantId" value="@com.spd.common.utils.SecurityUtils@requiredScopedTenantIdForSql()" />
+        update stk_io_bill
+        set bill_status = 2,
+            audit_date = now(),
+            audit_by = #{auditBy},
+            audit_by_name = #{auditByName},
+            update_by = #{auditBy},
+            update_by_name = #{auditByName},
+            update_time = now()
+        where id = #{id}
+          and tenant_id = #{scopedTenantId}
+          and bill_type = 901
+          and (bill_status is null or bill_status = 1)
+          and (del_flag is null or del_flag != 1)
+    </update>
 </mapper>

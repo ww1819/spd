@@ -449,6 +449,10 @@ public class StkIoBillServiceImpl implements IStkIoBillService
                 Date date = new Date();
                 String dateStr = new SimpleDateFormat("yyyyMMdd").format(date);
                 stkIoBill.setBillNo(getJSNumber("DB", dateStr));
+            } else if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901) {
+                Date date = new Date();
+                String dateStr = new SimpleDateFormat("yyyyMMdd").format(date);
+                stkIoBill.setBillNo(getJSNumber("JS", dateStr));
             } else {
                 // 默认入库类型，使用RK前缀
                 stkIoBill.setBillNo(getNumber());
@@ -462,6 +466,9 @@ public class StkIoBillServiceImpl implements IStkIoBillService
         assertInboundDeliveryLineQtyWithinCap(stkIoBill, null);
         int rows = stkIoBillMapper.insertStkIoBill(stkIoBill);
         insertStkIoBillEntry(stkIoBill);
+        if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901) {
+            occupySettlementSources(stkIoBill);
+        }
         if (stkIoBill.getDocRefList() != null && !stkIoBill.getDocRefList().isEmpty()) {
             StkIoBill reloaded = stkIoBillMapper.selectStkIoBillById(stkIoBill.getId());
             if (reloaded != null) {
@@ -549,7 +556,13 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             if (stkIoBill.getId() != null && !keepAuditedSnapshot) {
                 assertBillMutableForEdit(stkIoBillMapper.selectStkIoBillById(stkIoBill.getId()), "修改");
             }
+            if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901) {
+                stkIoBillMapper.releaseSettlementOccupyByBillId(stkIoBill.getId());
+            }
             syncStkIoBillEntry(stkIoBill);
+            if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901) {
+                occupySettlementSources(stkIoBill);
+            }
         } else if (stkIoBill.getId() != null && !keepAuditedSnapshot) {
             assertBillMutableForEdit(stkIoBillMapper.selectStkIoBillById(stkIoBill.getId()), "修改");
         }
@@ -595,6 +608,9 @@ public class StkIoBillServiceImpl implements IStkIoBillService
         }
         SecurityUtils.ensureTenantAccess(stkIoBill.getTenantId());
         assertBillMutableForDelete(stkIoBill);
+        if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901) {
+            stkIoBillMapper.releaseSettlementOccupyByBillId(id);
+        }
         if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 201
             && StringUtils.isNotEmpty(stkIoBill.getTenantId())) {
             whWarehouseApplyService.releaseWhApplyCkRefsForOutboundBill(id, stkIoBill.getTenantId());
@@ -723,6 +739,9 @@ public class StkIoBillServiceImpl implements IStkIoBillService
         StkIoBill stkIoBill = stkIoBillMapper.selectStkIoBillById(Long.parseLong(id));
         if(stkIoBill == null){
             throw new ServiceException(String.format("入库业务ID：%s，不存在!", id));
+        }
+        if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901) {
+            throw new ServiceException("结算单请使用结算审核，不能走出入库过账审核");
         }
         if (stkIoBill.getBillStatus() != null && stkIoBill.getBillStatus() == 2) {
             throw new ServiceException("该单据已审核，不能重复审核");
@@ -903,7 +922,8 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             case 201: return "低值出库";
             case 301: return "低值退货";
             case 401: return "低值退库";
-            case 501: return "结算";
+            case 501: return "调拨";
+            case 901: return "结算";
             default: return "出入库";
         }
     }
@@ -2195,6 +2215,150 @@ public class StkIoBillServiceImpl implements IStkIoBillService
         return batchNo;
     }
 
+    /** 结算明细：把查询返回的来源行 id 落到 source_entry_id，并校验整行结清。 */
+    private void prepareSettlementEntry(StkIoBillEntry entry, Long billId, boolean isInsert) {
+        if (entry == null) {
+            return;
+        }
+        if (entry.getSourceEntryId() == null && entry.getId() != null) {
+            StkIoBillEntry maybeSource = stkIoBillMapper.selectStkIoBillEntryById(entry.getId());
+            if (maybeSource != null && (isInsert || billId == null || !billId.equals(maybeSource.getParenId()))) {
+                entry.setSourceEntryId(entry.getId());
+                if (entry.getSourceBillId() == null) {
+                    entry.setSourceBillId(maybeSource.getParenId());
+                }
+                entry.setId(null);
+            }
+        }
+        if (entry.getSourceEntryId() != null && entry.getId() != null
+            && entry.getSourceEntryId().equals(entry.getId())) {
+            entry.setId(null);
+        }
+        if (!isInsert && entry.getId() != null && billId != null) {
+            StkIoBillEntry existing = stkIoBillMapper.selectStkIoBillEntryById(entry.getId());
+            if (existing == null || !billId.equals(existing.getParenId())) {
+                if (entry.getSourceEntryId() == null) {
+                    entry.setSourceEntryId(entry.getId());
+                    if (existing != null && entry.getSourceBillId() == null) {
+                        entry.setSourceBillId(existing.getParenId());
+                    }
+                }
+                entry.setId(null);
+            } else if (entry.getSourceEntryId() == null && existing.getSourceEntryId() != null) {
+                entry.setSourceEntryId(existing.getSourceEntryId());
+                if (entry.getSourceBillId() == null) {
+                    entry.setSourceBillId(existing.getSourceBillId());
+                }
+            }
+        }
+        if (entry.getSourceEntryId() == null) {
+            throw new ServiceException("结算明细缺少来源明细，请从待结算明细中选择后再保存");
+        }
+        StkIoBillEntry source = stkIoBillMapper.selectStkIoBillEntryById(entry.getSourceEntryId());
+        if (source == null) {
+            throw new ServiceException("来源明细不存在或已删除，请重新选择");
+        }
+        StkIoBill sourceBill = stkIoBillMapper.selectStkIoBillById(source.getParenId());
+        if (sourceBill == null || sourceBill.getBillStatus() == null || sourceBill.getBillStatus() != 2
+            || sourceBill.getBillType() == null
+            || (sourceBill.getBillType() != 101 && sourceBill.getBillType() != 201)) {
+            throw new ServiceException("只能结算已审核的入库或出库明细");
+        }
+        if (entry.getSourceBillId() == null) {
+            entry.setSourceBillId(source.getParenId());
+        }
+        if (StringUtils.isEmpty(entry.getBatchNo())) {
+            entry.setBatchNo(source.getBatchNo());
+        }
+        if (entry.getWarehouseId() == null) {
+            entry.setWarehouseId(source.getWarehouseId());
+        }
+        if (entry.getMaterialId() == null) {
+            entry.setMaterialId(source.getMaterialId());
+        }
+        if (entry.getQty() == null) {
+            entry.setQty(source.getQty());
+        }
+        if (source.getQty() == null || entry.getQty().compareTo(source.getQty()) != 0) {
+            throw new ServiceException("结算须整行一次结清，数量必须等于来源明细数量");
+        }
+    }
+
+    /** 保存结算单后占用来源明细；占用失败则整单回滚。 */
+    private void occupySettlementSources(StkIoBill bill) {
+        if (bill == null || bill.getId() == null) {
+            throw new ServiceException("结算单主键为空，无法占用来源明细");
+        }
+        List<StkIoBillEntry> entries = bill.getStkIoBillEntryList();
+        if (entries == null || entries.isEmpty()) {
+            entries = stkIoBillMapper.selectActiveStkIoBillEntriesByParenId(bill.getId());
+        }
+        if (entries == null || entries.isEmpty()) {
+            throw new ServiceException("结算单没有明细，无法占用");
+        }
+        Set<Long> seen = new HashSet<Long>();
+        for (StkIoBillEntry entry : entries) {
+            if (entry == null || (entry.getDelFlag() != null && entry.getDelFlag() == 1)) {
+                continue;
+            }
+            Long sourceEntryId = entry.getSourceEntryId();
+            if (sourceEntryId == null) {
+                throw new ServiceException("结算明细缺少来源明细，请重新选择后再保存");
+            }
+            if (!seen.add(sourceEntryId)) {
+                throw new ServiceException("同一来源明细不能重复加入结算单");
+            }
+            StkIoBillEntry source = stkIoBillMapper.selectStkIoBillEntryById(sourceEntryId);
+            if (source == null) {
+                throw new ServiceException("来源明细不存在或已删除，请重新选择");
+            }
+            if (entry.getQty() == null || source.getQty() == null || entry.getQty().compareTo(source.getQty()) != 0) {
+                throw new ServiceException("结算须整行一次结清，数量必须等于来源明细数量");
+            }
+            int occupied = stkIoBillMapper.occupySettlementSource(sourceEntryId, bill.getId(), bill.getBillNo());
+            if (occupied != 1) {
+                throw new ServiceException("来源明细已被占用或尚未审核，不能重复结算");
+            }
+        }
+    }
+
+    /**
+     * 结算单审核：CAS 改状态，来源明细改为已结算。不过账、不写仓库流水。
+     */
+    @Override
+    @Transactional
+    public int auditSettlementBill(String id, String auditBy) {
+        if (StringUtils.isEmpty(id)) {
+            throw new ServiceException("结算单主键不能为空");
+        }
+        StkIoBill bill = stkIoBillMapper.selectStkIoBillById(Long.parseLong(id));
+        if (bill == null) {
+            throw new ServiceException("结算单不存在");
+        }
+        SecurityUtils.ensureTenantAccess(bill.getTenantId());
+        if (bill.getBillType() == null || bill.getBillType() != 901) {
+            throw new ServiceException("该单据不是结算单，不能走结算审核");
+        }
+        if (bill.getBillStatus() != null && bill.getBillStatus() == 2) {
+            throw new ServiceException("该结算单已审核，不能重复审核");
+        }
+        List<StkIoBillEntry> entries = bill.getStkIoBillEntryList();
+        MasterDetailValidateUtil.assertHasActiveEntryForAudit(
+            entries,
+            e -> e != null && MasterDetailValidateUtil.isNotDeletedFlag(e.getDelFlag()),
+            "结算单");
+        String auditByName = SecurityUtils.getUsernameSafe();
+        int cas = stkIoBillMapper.casAuditSettlementBill(bill.getId(), auditBy, auditByName);
+        if (cas != 1) {
+            throw new ServiceException("结算单审核失败，请刷新后重试（可能已审核或状态已变化）");
+        }
+        int marked = stkIoBillMapper.markSettlementOccupiedAsSettled(bill.getId());
+        if (marked <= 0) {
+            throw new ServiceException("结算审核失败：来源明细占用状态异常，请重新保存结算单后再审核");
+        }
+        return cas;
+    }
+
     /**
      * 新增出入库明细信息
      *
@@ -2213,10 +2377,20 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             {
                 stkIoBillEntry.setParenId(id);
                 stkIoBillEntry.setBillNo(stkIoBill.getBillNo());
-                stkIoBillEntry.setBatchNo(getBatchNumber());
+                boolean settlementBill = stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901;
+                if (settlementBill) {
+                    prepareSettlementEntry(stkIoBillEntry, id, true);
+                    if (StringUtils.isEmpty(stkIoBillEntry.getBatchNo())) {
+                        throw new ServiceException("结算明细缺少批次号，请重新选择来源明细");
+                    }
+                } else {
+                    stkIoBillEntry.setBatchNo(getBatchNumber());
+                }
                 stkIoBillEntry.setDelFlag(0);
                 // 将表头仓库ID反写到明细，保证退库按仓库锁定
-                stkIoBillEntry.setWarehouseId(stkIoBill.getWarehouseId());
+                if (!settlementBill || stkIoBillEntry.getWarehouseId() == null) {
+                    stkIoBillEntry.setWarehouseId(stkIoBill.getWarehouseId());
+                }
                 // tenant_id 在 mapper 批量写入时直接依赖 item.tenantId，必须严格兜底并确保不为空
                 stkIoBillEntry.setTenantId(tenantId);
                 fillEntryMaterialSnapshot(stkIoBillEntry, tenantId);
@@ -2290,10 +2464,16 @@ public class StkIoBillServiceImpl implements IStkIoBillService
             if (e.getDelFlag() == null) {
                 e.setDelFlag(0);
             }
+            boolean settlementBill = stkIoBill.getBillType() != null && stkIoBill.getBillType() == 901;
+            if (settlementBill) {
+                prepareSettlementEntry(e, stkIoBill.getId(), false);
+            }
             if (StringUtils.isEmpty(e.getBatchNo())) {
                 e.setBatchNo(getBatchNumber());
             }
-            e.setWarehouseId(stkIoBill.getWarehouseId());
+            if (!settlementBill || e.getWarehouseId() == null) {
+                e.setWarehouseId(stkIoBill.getWarehouseId());
+            }
             e.setTenantId(tenantId);
             fillEntryMaterialSnapshot(e, tenantId);
             if (stkIoBill.getBillType() != null && stkIoBill.getBillType() == 101) {
@@ -2698,7 +2878,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     public String getJSNumber(String str) {
         synchronized (JS_BILL_NO_LOCK) {
             String date = FillRuleUtil.getDateNum();
-            Long maxSerial = stkIoBillMapper.selectJsMaxSerial(date);
+            Long maxSerial = stkIoBillMapper.selectJsMaxSerial(str, date);
             return FillRuleUtil.buildBillNo(str, date, maxSerial);
         }
     }
@@ -2706,7 +2886,7 @@ public class StkIoBillServiceImpl implements IStkIoBillService
     /** 按指定日期生成单号（调拨单用制单日期，与前端“今天”一致） */
     public String getJSNumber(String str, String date) {
         synchronized (JS_BILL_NO_LOCK) {
-            Long maxSerial = stkIoBillMapper.selectJsMaxSerial(date);
+            Long maxSerial = stkIoBillMapper.selectJsMaxSerial(str, date);
             return FillRuleUtil.buildBillNo(str, date, maxSerial);
         }
     }

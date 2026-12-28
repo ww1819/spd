@@ -1977,13 +1977,22 @@ CREATE TABLE IF NOT EXISTS `stk_io_bill_entry` (
   `line_void_time` datetime DEFAULT NULL COMMENT '明细作废时间',
   `line_void_reason` varchar(500) DEFAULT NULL COMMENT '明细作废原因',
   `dep_pur_apply_entry_id` bigint DEFAULT NULL COMMENT '科室申购明细ID（引用申购出库时回填）',
+  `source_bill_id` bigint DEFAULT NULL COMMENT '结算明细对应的来源单据ID（入/出库 stk_io_bill.id）',
+  `source_entry_id` bigint DEFAULT NULL COMMENT '结算明细对应的来源明细ID（stk_io_bill_entry.id）',
+  `settle_status` int NOT NULL DEFAULT 0 COMMENT '来源明细结算占用：0未结 1已占用未审 2已结算',
+  `settle_bill_id` bigint DEFAULT NULL COMMENT '占用/结算本行的结算单ID',
+  `settle_bill_no` varchar(64) DEFAULT NULL COMMENT '占用/结算本行的结算单号',
+  `settled_qty` decimal(18,6) NOT NULL DEFAULT 0 COMMENT '已结算数量（本期整行结清；拆结预留）',
   PRIMARY KEY (`id`),
   KEY `idx_stk_io_entry_paren` (`paren_id`),
   KEY `idx_stk_io_entry_material` (`material_id`),
   KEY `idx_stk_io_entry_batch` (`batch_no`),
   KEY `idx_stk_io_entry_wh` (`warehouse_id`),
   KEY `idx_stk_io_entry_tenant` (`tenant_id`),
-  KEY `idx_stk_io_entry_delivery_line` (`tenant_id`, `delivery_line_sign`(191))
+  KEY `idx_stk_io_entry_delivery_line` (`tenant_id`, `delivery_line_sign`(191)),
+  KEY `idx_stk_io_entry_source_entry` (`source_entry_id`),
+  KEY `idx_stk_io_entry_settle_bill` (`settle_bill_id`),
+  KEY `idx_stk_io_entry_settle_status` (`tenant_id`, `settle_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='出入库明细表';
 /
 

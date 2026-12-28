@@ -175,6 +175,19 @@ public class StkIoBillEntry extends BaseEntity
     /** 科室申购明细ID（引用科室申购出库时回填） */
     private Long depPurApplyEntryId;
 
+    /** 结算明细：来源入/出库单 ID */
+    private Long sourceBillId;
+    /** 结算明细：来源入/出库明细 ID */
+    private Long sourceEntryId;
+    /** 来源明细结算占用：0未结 1已占用未审 2已结算 */
+    private Integer settleStatus;
+    /** 占用本行的结算单 ID */
+    private Long settleBillId;
+    /** 占用本行的结算单号 */
+    private String settleBillNo;
+    /** 已结算数量（本期整行结清；拆结预留） */
+    private BigDecimal settledQty;
+
     /** 配送单拆分行签名（与接口 LIST 分组键一致，用于按行累计已引用数量） */
     private String deliveryLineSign;
 
@@ -541,6 +554,19 @@ public class StkIoBillEntry extends BaseEntity
     public void setDepPurApplyEntryId(Long depPurApplyEntryId) {
         this.depPurApplyEntryId = depPurApplyEntryId;
     }
+
+    public Long getSourceBillId() { return sourceBillId; }
+    public void setSourceBillId(Long sourceBillId) { this.sourceBillId = sourceBillId; }
+    public Long getSourceEntryId() { return sourceEntryId; }
+    public void setSourceEntryId(Long sourceEntryId) { this.sourceEntryId = sourceEntryId; }
+    public Integer getSettleStatus() { return settleStatus; }
+    public void setSettleStatus(Integer settleStatus) { this.settleStatus = settleStatus; }
+    public Long getSettleBillId() { return settleBillId; }
+    public void setSettleBillId(Long settleBillId) { this.settleBillId = settleBillId; }
+    public String getSettleBillNo() { return settleBillNo; }
+    public void setSettleBillNo(String settleBillNo) { this.settleBillNo = settleBillNo; }
+    public BigDecimal getSettledQty() { return settledQty; }
+    public void setSettledQty(BigDecimal settledQty) { this.settledQty = settledQty; }
 
     public String getDeliveryLineSign() {
         return deliveryLineSign;
